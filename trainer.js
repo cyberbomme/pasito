@@ -6,20 +6,37 @@
  * Einstufung (`einstufung: true`): immer ganz tippen, nichts wird je Antwort gespeichert, keine Wiederholung – app.js wertet
  * am Ende mit lernen.einstufen aus.
  */
-import { icon } from "./icons.js?v=6";
-import * as V from "./verben.js?v=6";
-import { KONZEPT, PERSONEN } from "./konzepte.js?v=6";
-import { abfrageArt, auswahl, teilen, pruefen, beantworten } from "./lernen.js?v=6";
-import { regelEndung } from "./konjugation.js?v=6";
-import { beispiel } from "./beispiele.js?v=6";
+import { icon } from "./icons.js?v=7";
+import * as V from "./verben.js?v=7";
+import { KONZEPT, PERSONEN } from "./konzepte.js?v=7";
+import { abfrageArt, auswahl, teilen, pruefen, beantworten } from "./lernen.js?v=7";
+import { regelEndung } from "./konjugation.js?v=7";
+import { beispiel } from "./beispiele.js?v=7";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const AKZENTE = ["á", "é", "í", "ó", "ú", "ñ", "ü"];
 const IMP_PERSON = ["", "tú", "usted", "nosotros", "vosotros", "ustedes"];
 const VERWECHSLUNG = ["pres", "indef", "impf", "perf", "fut", "cond", "sp", "si", "imp", "plusc"];
-const WEITER_NACH = 750;
+const WEITER_NACH = 750, WEITER_AKZENT = 1600; // ms bis zur nächsten Abfrage, wenn richtig (mit Akzent-Hinweis länger)
+
+/*
+ * Tastatur auf iOS: Safari öffnet sie nur, wenn ein Feld durch einen Fingertipp den Fokus bekommt – nicht nach einer Pause.
+ * Darum hält ein unsichtbares Feld („Halter“) die Tastatur zwischen zwei Tipp-Abfragen offen; der Fokus springt dann ohne
+ * Fingertipp ins neue Feld. Nach einer Auswahl, auf die getippt wird, öffnet schon das Antippen der Antwort die Tastatur.
+ */
+let halterFeld = null;
+function halter() {
+  if (!halterFeld?.isConnected) {
+    halterFeld = document.createElement("input");
+    halterFeld.className = "u-halter";
+    for (const [k, v] of Object.entries({ "aria-hidden": "true", tabindex: "-1", autocomplete: "off", autocapitalize: "off", autocorrect: "off", spellcheck: "false", lang: "es" })) halterFeld.setAttribute(k, v);
+    document.body.append(halterFeld);
+  }
+  halterFeld.value = "";
+  return halterFeld;
+}
 /** Bedeutung für die Abfrage: bis zum ersten „;“, ohne Beispiele in Klammern („(me gusta = ich mag)“), Erklärungen bleiben („sein (Zustand, Ort)“). */
-const kurz = (de) => de.split(";")[0].replace(/\s*\([^)]*=[^)]*\)/g, "").trim(); // ms bis zur nächsten Abfrage, wenn richtig
+const kurz = (de) => de.split(";")[0].replace(/\s*\([^)]*=[^)]*\)/g, "").trim();
 
 /** Bis zu drei Verwechslungen, abwechselnd: regelmäßig gebildete Fehlform, andere Person, andere Zeit. */
 export function verwechslungen(i, k, p) {
@@ -58,7 +75,17 @@ export class Uebung {
     addEventListener("keydown", this.tasten);
   }
 
-  beenden() { removeEventListener("keydown", this.tasten); clearTimeout(this.weiterZeit); }
+  beenden() {
+    removeEventListener("keydown", this.tasten);
+    clearTimeout(this.weiterZeit);
+    if (document.activeElement === halterFeld) halterFeld.blur();
+  }
+
+  /** Wird als Nächstes getippt (Endung oder ganzes Wort)? */
+  naechsteTippt() {
+    const s = this.warteschlange[0];
+    return !!s && (this.o.einstufung || abfrageArt(this.o.lernstand[s]) !== "auswahl");
+  }
 
   /** Zeichnet die aktuelle Abfrage (auch nach dem Umschalten zwischen Bereichen) in `wurzel`. */
   anzeigen(wurzel) {
@@ -100,7 +127,7 @@ export class Uebung {
   }
 
   zeichnen() {
-    document.activeElement?.blur?.(); // kein Fokus vom vorigen Knopf übernehmen
+    if (document.activeElement !== halterFeld) document.activeElement?.blur?.(); // kein Fokus vom vorigen Knopf; der Halter hält die Tastatur
     const a = this.aktuell, k = KONZEPT[a.k], v = V.verb(a.i);
     const fertig = this.n, gesamt = this.n + this.warteschlange.length + 1;
     const feld = a.art === "auswahl"
@@ -121,7 +148,9 @@ export class Uebung {
         <div class="u-rueck" aria-live="polite"></div>
       </div>`;
     const ein = this.wurzel.querySelector("#u-antwort");
-    if (ein) setTimeout(() => ein.focus({ preventScroll: true }), 50);
+    // Sofort (nicht verzögert): nach „Übung starten“ oder „Weiter“ zählt das noch als Fingertipp, sonst übernimmt es vom Halter
+    if (ein) ein.focus({ preventScroll: true });
+    else if (document.activeElement === halterFeld) halterFeld.blur();
   }
 
   klick(e) {
@@ -166,7 +195,7 @@ export class Uebung {
     a.antwort = { eingabe, ...erg };
     this.n++;
     if (!this.erste.has(a.s)) this.erste.set(a.s, erg.richtig);
-    if (!this.o.einstufung) this.o.speichern(a.s, beantworten(this.o.lernstand[a.s], erg.richtig));
+    if (!this.o.einstufung) this.o.speichern(a.s, beantworten(this.o.lernstand[a.s], erg.richtig, Date.now(), eingabe));
     if (!erg.richtig) {
       this.fehler.push({ s: a.s, eingabe, richtig: a.richtig });
       const w = this.wiederholt.get(a.s) ?? 0;
@@ -182,7 +211,11 @@ export class Uebung {
     const l = this.wurzel.querySelector(".u-luecke");
     if (l) { l.textContent = a.richtig; l.classList.add(erg.richtig ? "richtig" : "falsch"); }
     const f = this.wurzel.querySelector("#u-antwort");
-    if (f) { f.readOnly = true; f.blur(); f.classList.add(erg.richtig ? "richtig" : "falsch"); }
+    if (f) { f.readOnly = true; f.classList.add(erg.richtig ? "richtig" : "falsch"); }
+    // Tastatur: richtig und als Nächstes wird getippt → offen halten (bzw. jetzt öffnen, solange der Fingertipp gilt);
+    // falsch → schließen, damit Lösung und Beispielsatz sichtbar sind („Weiter“ öffnet sie wieder)
+    if (erg.richtig && this.naechsteTippt()) halter().focus({ preventScroll: true });
+    else document.activeElement?.blur?.();
     this.wurzel.querySelector(".u-akzente")?.setAttribute("hidden", "");
     this.wurzel.querySelector(".u-pruefen")?.setAttribute("hidden", "");
     const unreg = V.unregelmaessig(a.i).has(a.k === "ger" ? "ger" : `${a.k}|${a.p}`);
@@ -195,18 +228,13 @@ export class Uebung {
     if (bsp) this.wurzel.querySelector(".u-wahl")?.classList.add("weg");
     const deine = bsp && a.art === "auswahl" && !erg.richtig ? ` (deine Wahl: ${esc(eingabe)})` : "";
     if (erg.richtig) {
-      r.innerHTML = `<div class="u-gut">${icon("check")} ${erg.akzent ? `Richtig – mit Akzent: <b>${esc(a.richtig)}</b>` : "¡Bien!"}</div>${satz}`;
-      if (!erg.akzent) this.weiterZeit = setTimeout(() => this.naechste(), WEITER_NACH);
-      else r.innerHTML += weiter;
+      r.innerHTML = `<div class="u-gut">${icon("check")} ${erg.akzent ? `Richtig – mit Akzent: <b>${esc(a.richtig)}</b>` : "¡Bien!"}</div>`;
+      this.weiterZeit = setTimeout(() => this.naechste(), erg.akzent ? WEITER_AKZENT : WEITER_NACH);
     } else {
       r.innerHTML = `<div class="u-schlecht">${erg.akzent ? "Fast – achte auf den Akzent." : "Leider falsch."} Richtig ist <b>${esc(a.richtig)}</b>${deine}${unreg ? ' <span class="marke unreg">unregelmäßig</span>' : ""}</div>
         ${satz}${weiter}`;
     }
-    setTimeout(() => {
-      const w = this.wurzel.querySelector('[data-u="weiter"]');
-      w?.focus({ preventScroll: true });
-      w?.scrollIntoView({ block: "nearest" });
-    }, 30);
+    if (!erg.richtig) setTimeout(() => this.wurzel.querySelector('[data-u="weiter"]')?.scrollIntoView({ block: "nearest" }), 30);
   }
 
   ergebnis() {

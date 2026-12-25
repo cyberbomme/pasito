@@ -63,6 +63,9 @@ Tagen), falsch → Fach 1 (noch einmal in derselben Übung).
   Verben und Personen). Ab 8 richtigen bestanden (`lernen.einstufen`): richtige → Fach 5, falsche → Fach 1, alle übrigen Formen der Zeit
   → Fach 4, fällig verteilt über 1–8 Tage (Bestätigung ganz getippt). Nicht bestanden: nur die getesteten (richtig → 4, falsch → 1).
   Abgebrochen zählt nichts. Eine eingestufte Zeit gilt als gefestigt, die nächste kommt sofort dazu.
+- **Verlauf je Abfrage** (`verlauf`, die letzten 8 Antworten mit Zeitpunkt, bei Fehlern mit Eingabe; ältere Einträge nur Zähler).
+  Verzeichnis: Stand je Verb in der Liste (über die begonnenen Zeiten), auf der Verbseite Zusammenfassung, Stand je Zeit für dieses
+  Verb, Fach je Form als Punkte, „Am häufigsten falsch“ und „Letzte Fehler“ (Eingabe → richtige Form).
 - Der Nutzer wählt nur Verben aus (Grundwortschatz, „+10 nächste“, einzeln). Verzeichnis und Nachschlagen zeigen begonnene und
   aktuelle Zeiten oben, den Rest unter „Weitere Zeiten“.
 
@@ -81,7 +84,11 @@ aus Bausteinen je Verb (spanische Ergänzung; deutsches Verb mit Präsens, Prät
 und einem Satzmuster je Zeit (Indefinido „Ayer …“ → „Gestern …“, Subjuntivo „Es importante que …“ → „Es ist wichtig, dass …“).
 Die Übersetzung ist wörtlich (auch verneint). Bausteine gibt es für den Grundwortschatz außer haber und gustar; Modalverben ohne Imperativ.
 Richtige Antworten gehen ohne Satz automatisch weiter (schneller); bei Fehlern mit Satz per „Weiter“, die Auswahlknöpfe werden dann
-ausgeblendet (Platz am iPhone). Neue Verben: Eintrag in `BAUSTEINE`.
+ausgeblendet (Platz am iPhone). „Weiter“ gibt es nur nach Fehlern.
+
+**Tastatur auf iOS:** Safari öffnet sie nur nach einem Fingertipp. Ein unsichtbares Feld (`.u-halter`, trainer.js) hält sie zwischen
+zwei Tipp-Abfragen offen; folgt auf eine Auswahl eine Tipp-Abfrage, öffnet schon das Antippen der Antwort die Tastatur; nach Fehlern
+geht sie zu (Lösung sichtbar), „Weiter“ öffnet sie wieder. Felder bekommen den Fokus sofort beim Zeichnen (nicht verzögert). Neue Verben: Eintrag in `BAUSTEINE`.
 
 **Kein Zoomen auf iOS:** Eingabefelder ≥ 16px (sonst zoomt Safari beim Antippen), `touch-action: manipulation` (Doppeltippen),
 `maximum-scale=1` und `gesturestart` abfangen (Zwei-Finger-Geste).
@@ -96,7 +103,7 @@ Nutzer haben echte Lernstände im Browser. Jede neue Version muss Datenbank und 
 
 ## Stand und nächste Schritte
 
-0.5 (Testversion): Grammatiktexte, Beispielsätze im Trainer, Trainer als Lückentext, Einstufung. Verbdaten, Konjugation, Lernlogik, Verzeichnis mit „Meine Verben“, Nachschlagen mit Bildung an hablar/comer/vivir,
+0.6 (Testversion): Lernstand und Fehlerhistorie je Verb, weniger Klicks, Tastatur bleibt offen. Grammatiktexte, Beispielsätze im Trainer, Trainer als Lückentext, Einstufung. Verbdaten, Konjugation, Lernlogik, Verzeichnis mit „Meine Verben“, Nachschlagen mit Bildung an hablar/comer/vivir,
 Trainer mit Stand-Übersicht. Als Nächstes: Backup, Beispielsätze für weitere Verben, Browser-Tests im Repo, eigene Verben anlegen. Später: Vokabeltrainer, Abgleich
 zwischen Geräten.
 

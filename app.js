@@ -3,15 +3,15 @@
  * Links (Mac) bzw. zuerst (iPhone) die Liste, rechts bzw. darübergeschoben der Inhalt. Zustand der Ansicht in localStorage
  * („pasito-ansicht“), Daten in IndexedDB (speicher.js).
  */
-import { icon } from "./icons.js?v=6";
-import * as db from "./speicher.js?v=6";
-import * as V from "./verben.js?v=6";
-import { KONZEPTE, KONZEPT, PERSONEN } from "./konzepte.js?v=6";
-import { abfragen, konzeptStand, aktiveKonzepte, uebung, mischen, einstufungsFragen, einstufen, EINSTUFUNG_FRAGEN, EINSTUFUNG_GRENZE } from "./lernen.js?v=6";
-import { Uebung } from "./trainer.js?v=6";
-import { ZEITEN, THEMEN } from "./grammatik.js?v=6";
+import { icon } from "./icons.js?v=7";
+import * as db from "./speicher.js?v=7";
+import * as V from "./verben.js?v=7";
+import { KONZEPTE, KONZEPT, PERSONEN } from "./konzepte.js?v=7";
+import { abfragen, konzeptStand, aktiveKonzepte, uebung, mischen, schluessel, einstufungsFragen, einstufen, EINSTUFUNG_FRAGEN, EINSTUFUNG_GRENZE } from "./lernen.js?v=7";
+import { Uebung } from "./trainer.js?v=7";
+import { ZEITEN, THEMEN } from "./grammatik.js?v=7";
 
-const VERSION = "0.5.1";
+const VERSION = "0.6.0";
 
 // ---------------------------------------------------------------- Fehler festhalten (Einstellungen → Daten & Backup → Diagnose)
 const FEHLER = "pasito-fehler";
@@ -110,11 +110,18 @@ function liste() {
   return einstellungenListe(l);
 }
 
-function verbZeile(v) {
+/** Stand eines Verbs über die Zeiten, die gerade geübt werden (oder begonnen sind). */
+function verbStand(i, aktiv) {
+  return konzeptStand(aktiv.flatMap((k) => abfragen([i], k, formVorhanden)), lernstand);
+}
+
+function verbZeile(v, aktiv) {
   const drin = auswahl.has(v.i), unreg = v.m === "x";
+  const st = drin && aktiv ? verbStand(v.i, aktiv) : null;
+  const stand = st && st.status !== "neu" ? `<span class="stand ${st.status}">${STAND_TEXT[st.status]}</span>` : "";
   return `<div class="zeile${detail?.id === v.i ? " aktiv" : ""}" data-verb="${esc(v.i)}" role="button" tabindex="0">
     <div class="text"><div class="haupt">${esc(v.i)} ${unreg ? '<span class="marke unreg">unregelm.</span>' : ""}</div>
-    <div class="neben">${esc(v.de)}</div></div>
+    <div class="neben">${esc(v.de)}</div></div>${stand}
     <button class="rund${drin ? " an" : ""}" data-umschalten="${esc(v.i)}" title="${drin ? "Aus meinen Verben entfernen" : "Zu meinen Verben"}" aria-label="${drin ? "Entfernen" : "Hinzufügen"}">${icon(drin ? "check" : "plus")}</button></div>`;
 }
 
@@ -131,7 +138,8 @@ function verbListe(l) {
       <button class="knopf" data-filter="alle">Alle Verben ansehen</button></div></div>`;
   } else {
     if (!treffer.length) html = `<div class="hinweisbox"><p>Kein Verb gefunden.</p></div>`;
-    html += treffer.slice(0, 300).map(verbZeile).join("");
+    const st = staende(), aktiv = KONZEPTE.filter((k) => st[k.id].status !== "neu").map((k) => k.id);
+    html += treffer.slice(0, 300).map((v) => verbZeile(v, aktiv)).join("");
     if (treffer.length > 300) html += `<p class="mehr grau klein">… und ${treffer.length - 300} weitere – Suche verfeinern.</p>`;
     if (meine && !suche) {
       const fehlend = V.GRUNDWORTSCHATZ.filter((i) => !auswahl.has(i)).length;
@@ -254,14 +262,44 @@ function zeigen() {
   i.querySelector(".rollen").scrollTop = 0;
 }
 
-function formTabelle(i, konzept, unreg) {
+/** Fünf Punkte für das Fach einer Form (leer = noch nicht geübt). */
+function punkte(e) {
+  if (!e) return "";
+  const titel = `Fach ${e.fach} von 5 · ${e.richtig}× richtig, ${e.falsch}× falsch`;
+  return `<span class="punkte" title="${titel}" aria-label="${titel}">${[1, 2, 3, 4, 5].map((n) => `<i class="${n <= e.fach ? "an" : ""}"></i>`).join("")}</span>`;
+}
+
+function formTabelle(i, konzept, unreg, mitStand = false) {
   const k = KONZEPT[konzept], f = V.formen(i)[konzept];
   return `<table class="formen">${k.personen.map((p) => {
     const x = konzept === "ger" ? f : f[p];
     if (!x) return "";
     const markiert = unreg.has(konzept === "ger" ? "ger" : `${konzept}|${p}`);
-    return `<tr><td>${konzept === "ger" ? "Gerundio" : esc(PERSONEN[p])}</td><td${markiert ? ' class="unr"' : ""}>${esc(x)}</td></tr>`;
+    const e = mitStand ? lernstand[schluessel(i, konzept, p)] : null;
+    return `<tr><td>${konzept === "ger" ? "Gerundio" : esc(PERSONEN[p])}</td><td${markiert ? ' class="unr"' : ""}>${esc(x)}</td>${mitStand ? `<td class="fach">${punkte(e)}</td>` : ""}</tr>`;
   }).join("")}</table>`;
+}
+
+const datum = (z) => new Date(z).toLocaleString("de-DE", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
+
+/** Lernstand eines Verbs: Zusammenfassung und die letzten Fehler (aus dem Verlauf je Form). */
+function verbLernstand(i) {
+  const eintraege = KONZEPTE.flatMap((k) => k.personen.map((p) => ({ k: k.id, p, e: lernstand[schluessel(i, k.id, p)] }))).filter((x) => x.e);
+  if (!eintraege.length) return "";
+  const sum = (f) => eintraege.reduce((n, x) => n + (x.e[f] || 0), 0);
+  const sicher = eintraege.filter((x) => x.e.fach >= 5).length, zuletzt = Math.max(...eintraege.map((x) => x.e.zuletzt || 0));
+  const fehler = eintraege.flatMap((x) => (x.e.verlauf ?? []).filter((v) => !v.ok).map((v) => ({ ...v, k: x.k, p: x.p })))
+    .sort((a, b) => b.z - a.z).slice(0, 12);
+  const offen = eintraege.filter((x) => x.e.falsch > 0).sort((a, b) => b.e.falsch - a.e.falsch || a.e.fach - b.e.fach).slice(0, 6);
+  const wo = (k, p) => `${esc(KONZEPT[k].name)}${k === "ger" ? "" : ` · ${esc(PERSONEN[p])}`}`;
+  return `<div class="g-abschnitt"><h3>Dein Lernstand</h3>
+    <p class="angaben"><span><b>${eintraege.length}</b> Formen geübt</span><span><b>${sicher}</b> sicher</span>
+      <span><b>${sum("richtig")}</b>× richtig</span><span><b>${sum("falsch")}</b>× falsch</span>${zuletzt ? `<span>zuletzt ${datum(zuletzt)}</span>` : ""}</p>
+    ${offen.length ? `<p class="klein grau" style="margin:0 0 4px">Am häufigsten falsch</p><table class="formen">${offen.map((x) =>
+      `<tr><td>${wo(x.k, x.p)}</td><td>${esc(V.form(i, x.k, x.p))}</td><td class="fach">${x.e.falsch}× ${punkte(x.e)}</td></tr>`).join("")}</table>` : ""}
+    ${fehler.length ? `<details class="weitere"><summary>Letzte Fehler (${fehler.length})</summary><table class="formen verlauf">${fehler.map((f) =>
+      `<tr><td>${datum(f.z)}<br>${wo(f.k, f.p)}</td><td><s>${esc(f.e || "–")}</s> → <b>${esc(V.form(i, f.k, f.p))}</b></td></tr>`).join("")}</table></details>` : ""}
+  </div>`;
 }
 
 function verbSeite(i, kopf) {
@@ -272,13 +310,18 @@ function verbSeite(i, kopf) {
   // Personalisiert: begonnene und gerade geübte Zeiten oben, der Rest unter „Weitere Zeiten“
   const oben = KONZEPTE.filter((k) => aktiv.has(k.id) || (st && st[k.id].status !== "neu"));
   const rest = KONZEPTE.filter((k) => !oben.includes(k));
-  const karte = (k) => `<div class="karte"><h3>${esc(k.name)}${st && st[k.id].status !== "neu" ? `<span class="stand ${st[k.id].status}">${STAND_TEXT[st[k.id].status]}</span>` : ""}</h3>
-    <div class="unter">${esc(k.de)}</div>${formTabelle(i, k.id, unreg)}</div>`;
+  // Stand je Zeit für dieses Verb (nicht für alle Verben)
+  const karte = (k) => {
+    const vs = drin ? konzeptStand(abfragen([i], k.id, formVorhanden), lernstand) : null;
+    return `<div class="karte"><h3>${esc(k.name)}${vs && vs.status !== "neu" ? `<span class="stand ${vs.status}">${STAND_TEXT[vs.status]}</span>` : ""}</h3>
+    <div class="unter">${esc(k.de)}</div>${formTabelle(i, k.id, unreg, drin)}</div>`;
+  };
   return `${kopf(esc(i), `<button class="knopf${drin ? "" : " haupt"}" data-umschalten="${esc(i)}">${drin ? "Entfernen" : "Hinzufügen"}</button>`)}
     <div class="d-inhalt">
       <p class="angaben"><span><b>${esc(v.de)}</b></span></p>
       <p class="angaben"><span>${esc(V.musterText(v))}</span><span>Gerundio <b class="${unreg.has("ger") ? "unr" : ""}">${esc(f.ger)}</b></span>
         <span>Participio <b class="${unreg.has("part") ? "unr" : ""}">${esc(f.part)}</b></span>${v.r < 9999 ? `<span>Häufigkeit Nr. ${v.r}</span>` : ""}</p>
+      ${drin ? verbLernstand(i) : ""}
       <div class="karten">${oben.map(karte).join("")}</div>
       ${rest.length ? `<details class="weitere"><summary>Weitere Zeiten (${rest.length})</summary><div class="karten">${rest.map(karte).join("")}</div></details>` : ""}
       ${unreg.size ? '<p class="legende"><span class="unr">Farbig</span> = weicht von der regelmäßigen Bildung ab.</p>' : ""}

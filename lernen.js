@@ -24,7 +24,7 @@
  * falsche → Fach 1, alle übrigen Formen der Zeit → Fach 4, verteilt über die nächsten 1–8 Tage zur Bestätigung.
  * Nicht bestanden: nur die getesteten zählen (richtig → Fach 4, falsch → Fach 1).
  */
-import { KONZEPTE, KONZEPT } from "./konzepte.js?v=6";
+import { KONZEPTE, KONZEPT } from "./konzepte.js?v=7";
 
 export const FAELLIG_TAGE = [0, 1, 2, 4, 8, 16];
 export const SICHER = 5, KANN_ANTEIL = 0.8, WACKELT_ANTEIL = 0.2, WEITER_FACH = 3, WEITER_ANTEIL = 0.6;
@@ -39,14 +39,20 @@ export function abfragen(verben, konzept, formVorhanden = () => true) {
   return l;
 }
 
-/** Neuer Stand einer Abfrage nach einer Antwort. `e` = bisheriger Eintrag oder undefined. */
-export function beantworten(e, richtig, jetzt = Date.now()) {
+export const VERLAUF = 8;
+
+/**
+ * Neuer Stand einer Abfrage nach einer Antwort. `e` = bisheriger Eintrag oder undefined.
+ * `verlauf`: die letzten VERLAUF Antworten { z: Zeitpunkt, ok, e: Eingabe (nur bei Fehlern) } – für die Fehlerhistorie im Verzeichnis.
+ */
+export function beantworten(e, richtig, jetzt = Date.now(), eingabe = "") {
   const alt = e ?? { fach: 0, richtig: 0, falsch: 0, max: 0 };
   const fach = richtig ? Math.min(5, Math.max(alt.fach, 1) + 1) : 1;
   return {
     ...alt, fach, max: Math.max(alt.max, fach),
     richtig: alt.richtig + (richtig ? 1 : 0), falsch: alt.falsch + (richtig ? 0 : 1),
     zuletzt: jetzt, faellig: richtig ? jetzt + FAELLIG_TAGE[fach] * TAG : jetzt + NOCHMAL,
+    verlauf: [...(alt.verlauf ?? []), richtig ? { z: jetzt, ok: true } : { z: jetzt, ok: false, e: String(eingabe).slice(0, 60) }].slice(-VERLAUF),
   };
 }
 

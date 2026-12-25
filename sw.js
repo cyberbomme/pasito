@@ -3,9 +3,9 @@
  * Neue Version: VERSION erhöhen und die ?v=-Angaben in APP, index.html und den import-Zeilen angleichen (tools/pruefen.py).
  * Es werden nur eigene Caches („pasito-…“) angefasst.
  */
-const VERSION = "pasito-app-6";
-const APP = ["./", "app.js?v=6", "app.css?v=6", "thema.js?v=6", "speicher.js?v=6", "verben.js?v=6", "konjugation.js?v=6", "konzepte.js?v=6",
-  "lernen.js?v=6", "trainer.js?v=6", "beispiele.js?v=6", "grammatik.js?v=6", "icons.js?v=6", "verben.json?v=1", "manifest.webmanifest", "icon.svg", "icon-180.png?v=1", "icon-192.png?v=1", "icon-512.png?v=1"];
+const VERSION = "pasito-app-7";
+const APP = ["./", "app.js?v=7", "app.css?v=7", "thema.js?v=7", "speicher.js?v=7", "verben.js?v=7", "konjugation.js?v=7", "konzepte.js?v=7",
+  "lernen.js?v=7", "trainer.js?v=7", "beispiele.js?v=7", "grammatik.js?v=7", "icons.js?v=7", "verben.json?v=1", "manifest.webmanifest", "icon.svg", "icon-180.png?v=1", "icon-192.png?v=1", "icon-512.png?v=1"];
 const WURZEL = new URL("./", location.href);
 
 self.addEventListener("install", (e) => {

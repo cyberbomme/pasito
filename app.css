@@ -136,6 +136,15 @@ details.weitere summary { cursor: pointer; font-weight: 600; padding: 8px 0; col
 details.weitere .karten { margin-top: 6px; }
 .legende { font-size: 12px; color: var(--grau); margin: 12px 0 0; }
 
+/* ---------------------------------------------------------------- Lernstand je Verb */
+.punkte { display: inline-flex; gap: 3px; vertical-align: middle; }
+.punkte i { width: 7px; height: 7px; border-radius: 50%; background: var(--flaeche3); }
+.punkte i.an { background: var(--kann); }
+table.formen td.fach { width: 1%; white-space: nowrap; text-align: right; color: var(--grau); font-size: 12px; padding-left: 8px; }
+table.formen.verlauf td:first-child { font-size: 12px; }
+table.formen s { color: var(--wackelt); }
+.zeile .stand { flex: none; }
+
 /* ---------------------------------------------------------------- Grammatik */
 .g-abschnitt { margin: 0 0 20px; }
 .g-abschnitt > h3 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--akzent); margin-bottom: 6px; }
@@ -212,3 +221,4 @@ details.weitere .karten { margin-top: 6px; }
 .u-es { font: 500 17px/1.4 var(--rund); }
 .u-es b { color: var(--akzent); }
 .u-de { color: var(--grau); font-size: 14px; margin-top: 3px; }
+.u-halter { position: fixed; top: 0; left: 0; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; margin: 0; pointer-events: none; }
