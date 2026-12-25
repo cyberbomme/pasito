@@ -20,7 +20,7 @@
  * Einführung: Der Trainer nimmt das nächste Konzept der Lernreihenfolge dazu, sobald in jedem begonnenen Konzept
  * mind. 60 % der Abfragen in Fach 3 oder höher liegen.
  */
-import { KONZEPTE, KONZEPT } from "./konzepte.js?v=1";
+import { KONZEPTE, KONZEPT } from "./konzepte.js?v=2";
 
 export const FAELLIG_TAGE = [0, 1, 2, 4, 8, 16];
 export const SICHER = 5, KANN_ANTEIL = 0.8, WACKELT_ANTEIL = 0.2, WEITER_FACH = 3, WEITER_ANTEIL = 0.6;
@@ -71,15 +71,31 @@ export function aktiveKonzepte(staende) {
 }
 
 /**
- * Stellt eine Übung zusammen: zuerst Fälliges (am längsten fällig zuerst), dann höchstens `neue` neue Abfragen
- * (ältestes Konzept zuerst, Verben nach Häufigkeit in der Reihenfolge von `liste`).
+ * Stellt eine Übung zusammen: zuerst Fälliges (am längsten fällig zuerst), dann höchstens `neue` neue Abfragen – reihum aus den
+ * Konzepten (das zuletzt dazugekommene zuerst, damit eine neue Zeit sofort auftaucht), je Konzept in der Reihenfolge von `listen`
+ * (Verben nach Häufigkeit). `jetzt: Infinity` = alles Geübte gilt als fällig („Trotzdem üben“).
  */
-export function uebung(listen, stand, { jetzt = Date.now(), groesse = 20, neue = 6 } = {}) {
+export function uebung(listen, stand, { jetzt = Date.now(), groesse = 20, neue = 12 } = {}) {
   const alle = Object.values(listen).flat();
   const faellig = alle.filter((s) => stand[s] && stand[s].faellig <= jetzt).sort((a, b) => stand[a].faellig - stand[b].faellig);
-  const neu = alle.filter((s) => !stand[s]);
+  const offen = Object.values(listen).reverse().map((l) => l.filter((s) => !stand[s]));
+  const neu = [];
+  for (let n = 0; neu.length < neue && offen.some((l) => n < l.length); n++) for (const l of offen) if (l[n] && neu.length < neue) neu.push(l[n]);
   const alt = faellig.slice(0, groesse - Math.min(neue, neu.length));
   return [...alt, ...neu.slice(0, Math.min(neue, groesse - alt.length))];
+}
+
+/** Mischt eine Übung; gleiche Verben stehen möglichst nicht direkt hintereinander. */
+export function mischen(liste, zufall = Math.random) {
+  const l = [...liste];
+  for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(zufall() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; }
+  const verb = (s) => s.split("|")[0];
+  for (let i = 1; i < l.length; i++) {
+    if (verb(l[i]) !== verb(l[i - 1])) continue;
+    const j = l.findIndex((s, k) => k > i && verb(s) !== verb(l[i - 1]) && (k + 1 >= l.length || verb(l[k + 1]) !== verb(l[i])));
+    if (j > 0) [l[i], l[j]] = [l[j], l[i]];
+  }
+  return l;
 }
 
 /** Wie wird abgefragt? "auswahl" | "endung" | "tippen" */

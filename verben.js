@@ -2,7 +2,7 @@
  * Verbdaten für die Oberfläche: verben.json (einfache Zeiten, erzeugt mit tools/verben.py) plus selbst angelegte Verben,
  * ergänzt um die abgeleiteten Zeiten (konjugation.js). Markiert unregelmäßige Formen (Abweichung von den Regeln).
  */
-import { EINFACH, ZUSAMMENGESETZT, ergaenzen, konjugieren, regeln, reflexiv, musterLesen } from "./konjugation.js?v=1";
+import { EINFACH, ZUSAMMENGESETZT, ergaenzen, konjugieren, regeln, reflexiv, musterLesen } from "./konjugation.js?v=2";
 
 /** Grundwortschatz: was man im Alltag zuerst braucht – die drei Vorbilder hablar/comer/vivir eingeschlossen. */
 export const GRUNDWORTSCHATZ = ["ser", "estar", "tener", "haber", "hacer", "ir", "poder", "querer", "decir", "saber", "ver", "dar", "venir",
@@ -32,6 +32,7 @@ export function eigenesAufnehmen(e) {
   if (!index.has(e.i)) liste.push(v);
   index.set(e.i, v);
   formenCache.delete(e.i);
+  regelCache.delete(e.i);
 }
 
 export const verb = (i) => index.get(i);
@@ -46,13 +47,32 @@ export function formen(i) {
   return formenCache.get(i);
 }
 
+/** Formen, wie sie nach den Regeln für regelmäßige Verben hießen (für Verwechslungen in der Auswahl und die Markierung). */
+const regelCache = new Map();
+export function regelFormen(i) {
+  if (!regelCache.has(i)) {
+    const basis = i.endsWith("se") ? i.slice(0, -2) : i;
+    let r = null;
+    try {
+      r = regeln(basis, "");
+      if (i.endsWith("se")) r = reflexiv(r);
+      r = ergaenzen(r, index.get("haber").f, i.endsWith("se"));
+    } catch (e) { /* kein regelmäßiger Infinitiv */ }
+    regelCache.set(i, r);
+  }
+  return regelCache.get(i);
+}
+
+/** Eine Form: konzept "ger" hat nur eine, sonst Person p. */
+export function form(i, konzept, p) {
+  const f = formen(i)[konzept];
+  return Array.isArray(f) ? f[p] : f;
+}
+
 /** Schlüssel "zeit|person" (bzw. "ger"/"part") der Formen, die von den Regeln für regelmäßige Verben abweichen. */
 export function unregelmaessig(i) {
-  const basis = i.endsWith("se") ? i.slice(0, -2) : i;
-  let r;
-  try { r = regeln(basis, ""); } catch (e) { return new Set(); }
-  if (i.endsWith("se")) r = reflexiv(r);
-  const g = ergaenzen(r, index.get("haber").f, i.endsWith("se")), f = formen(i), s = new Set();
+  const g = regelFormen(i), f = formen(i), s = new Set();
+  if (!g) return s;
   for (const z of [...EINFACH, ...Object.keys(ZUSAMMENGESETZT), "imp_neg"]) f[z].forEach((x, p) => { if (x && x !== g[z][p]) s.add(`${z}|${p}`); });
   for (const z of ["ger", "part"]) if (f[z] !== g[z]) s.add(z);
   return s;

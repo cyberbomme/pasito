@@ -1,6 +1,6 @@
 // Tests für konjugation.js und lernen.js. Läuft mit JavaScriptCore (macOS: tools/pruefen.py) oder Node (CI): node tools/test_logik.mjs
 import { anhaengen, vorsilbe, regeln, konjugieren, betonung, regelEndung } from "../konjugation.js";
-import { beantworten, konzeptStand, aktiveKonzepte, uebung, pruefen, abfragen, schluessel, abfrageArt, teilen, auswahl } from "../lernen.js";
+import { beantworten, konzeptStand, aktiveKonzepte, uebung, pruefen, abfragen, schluessel, abfrageArt, teilen, auswahl, mischen } from "../lernen.js";
 
 const aus = globalThis.print ?? console.log;
 let fehler = 0, n = 0;
@@ -89,6 +89,12 @@ gleich(teilen("comed", regelEndung("comer", "imp", 4)), { vorgabe: "come", rest:
 gleich(teilen("soy", regelEndung("ser", "pres", 0)), null, "unregelmäßig → ganz tippen");
 const a = auswahl("tuve", ["tení", "tuviste", "tuve", "tuviste", "tengo"], () => 0);
 gleich([a.length, a.includes("tuve"), new Set(a).size], [4, true, 4], "Auswahl: 4 verschiedene inkl. richtiger");
+
+const zwei = uebung({ pres: ["a|pres|0", "a|pres|1", "a|pres|2"], ger: ["a|ger|0", "b|ger|0"] }, {}, { neue: 4 });
+gleich(zwei, ["a|ger|0", "a|pres|0", "b|ger|0", "a|pres|1"], "neue Abfragen reihum, neueste Zeit zuerst");
+const gemischt = mischen(["a|x|0", "a|x|1", "a|x|2", "b|x|0", "c|x|0", "d|x|0"], () => 0.99);
+gleich(gemischt.every((s, i) => i === 0 || s.split("|")[0] !== gemischt[i - 1].split("|")[0] || s.startsWith("a")), true, "Mischen trennt gleiche Verben");
+gleich(gemischt.length, 6, "Mischen behält alles");
 
 aus(fehler ? `${fehler} von ${n} Tests fehlgeschlagen` : `${n} Tests ok`);
 if (fehler && globalThis.process) process.exit(1);

@@ -3,13 +3,14 @@
  * Links (Mac) bzw. zuerst (iPhone) die Liste, rechts bzw. darübergeschoben der Inhalt. Zustand der Ansicht in localStorage
  * („pasito-ansicht“), Daten in IndexedDB (speicher.js).
  */
-import { icon } from "./icons.js?v=1";
-import * as db from "./speicher.js?v=1";
-import * as V from "./verben.js?v=1";
-import { KONZEPTE, KONZEPT, PERSONEN } from "./konzepte.js?v=1";
-import { abfragen, konzeptStand, aktiveKonzepte } from "./lernen.js?v=1";
+import { icon } from "./icons.js?v=2";
+import * as db from "./speicher.js?v=2";
+import * as V from "./verben.js?v=2";
+import { KONZEPTE, KONZEPT, PERSONEN } from "./konzepte.js?v=2";
+import { abfragen, konzeptStand, aktiveKonzepte, uebung, mischen } from "./lernen.js?v=2";
+import { Uebung } from "./trainer.js?v=2";
 
-const VERSION = "0.1.0";
+const VERSION = "0.2.0";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const STAND_TEXT = { neu: "neu", lerne: "lerne ich", kann: "kann ich", wackelt: "wackelt" };
@@ -31,6 +32,8 @@ let auswahl = new Map();   // Infinitiv → { i, seit }
 let lernstand = {};        // Schlüssel → Eintrag
 let detail = null;         // { art: "verb"|"konzept"|…, id }
 let suche = "";
+let training = null;       // laufende Übung { uebung: Uebung, vorher: { staende, aktiv } }
+let ergebnis = null;       // Auswertung der letzten Übung
 
 const meineVerben = () => V.alleVerben().filter((v) => auswahl.has(v.i)).map((v) => v.i);
 function formVorhanden(i, konzept, p) {
@@ -70,7 +73,7 @@ async function start() {
 function bereichWaehlen(id, ersterAufruf = false) {
   ansicht.bereich = BEREICHE.some((b) => b.id === id) ? id : "verben";
   merken();
-  if (!ersterAufruf) detail = null;
+  if (!ersterAufruf) detail = training && ansicht.bereich === "training" ? { art: "uebung", id: "uebung" } : null;
   suche = "";
   $("#suche").value = "";
   for (const b of $("#navi").children) b.classList.toggle("an", b.dataset.bereich === ansicht.bereich);
@@ -129,9 +132,14 @@ function konzeptListe(l, training) {
   const st = staende(), aktiv = new Set(aktiveKonzepte(st));
   let html = "";
   if (training) {
-    html += `<div class="hinweisbox"><p>${auswahl.size ? `Du übst gerade <b>${[...aktiv].map((k) => KONZEPT[k].name).join(", ")}</b> mit ${auswahl.size} Verben.
-      Neue Zeiten kommen dazu, sobald die bisherigen sitzen.` : "Wähle zuerst Verben aus (Bereich Verben), dann geht es los."}</p>
-      <div class="knoepfe"><button class="knopf haupt" data-aktion="ueben" ${auswahl.size ? "" : "disabled"}>Übung starten</button></div></div>
+    const { faellig, neu, naechste } = heute();
+    const was = faellig || neu ? `Heute: <b>${faellig}</b> fällig${neu ? `, bis zu <b>${Math.min(neu, 12)}</b> neue` : ""}.`
+      : `Alles erledigt.${naechste ? ` Nächste Wiederholung ${naechste}.` : ""}`;
+    html += `<div class="hinweisbox"><p>${auswahl.size ? `Du übst <b>${[...aktiv].map((k) => KONZEPT[k].name).join(", ")}</b> mit ${auswahl.size} Verben. ${was}` :
+      "Wähle zuerst Verben aus (Bereich Verben), dann geht es los."}</p>
+      <div class="knoepfe">${faellig || neu ? `<button class="knopf haupt" data-aktion="ueben" ${auswahl.size ? "" : "disabled"}>Übung starten</button>`
+        : `<button class="knopf haupt" data-aktion="trotzdem" ${Object.keys(lernstand).length ? "" : "disabled"}>Trotzdem üben</button>`}</div>
+      <p class="klein" style="margin:10px 0 0">Neue Zeiten kommen von selbst dazu, sobald die bisherigen sitzen.</p></div>
       <div class="abschnitt">Dein Stand</div>`;
   }
   html += KONZEPTE.map((k) => {
@@ -160,7 +168,7 @@ async function listenKlick(e) {
   const aktion = t.closest("[data-aktion]")?.dataset.aktion;
   if (aktion === "grundwortschatz") return hinzufuegen(V.GRUNDWORTSCHATZ.filter((i) => !auswahl.has(i)));
   if (aktion === "naechste") return hinzufuegen(V.alleVerben().filter((v) => !auswahl.has(v.i) && !v.eigen).slice(0, 10).map((v) => v.i));
-  if (aktion === "ueben") return melden("Der Trainer kommt im nächsten Schritt.");
+  if (aktion === "ueben" || aktion === "trotzdem") return uebungStarten(aktion === "trotzdem");
   const z = t.closest("[data-verb],[data-konzept],[data-seite]");
   if (!z) return;
   oeffnen(z.dataset.verb ? { art: "verb", id: z.dataset.verb } : z.dataset.konzept ? { art: "konzept", id: z.dataset.konzept } : { art: "seite", id: z.dataset.seite });
@@ -210,8 +218,15 @@ function zeigen() {
     return;
   }
   const kopf = (titel, rechts = "") => `<div class="d-kopf"><button class="rund zurueck nur-schmal" data-aktion="zurueck" aria-label="Zurück">${icon("chevron-left")}</button><h2>${titel}</h2>${rechts}</div>`;
+  if (detail.art === "uebung" && training) {
+    i.innerHTML = `<div class="rollen"><div class="u-wurzel"></div></div>`;
+    training.uebung.anzeigen(i.querySelector(".u-wurzel"));
+    return;
+  }
   let html = "";
-  if (detail.art === "verb") html = verbSeite(detail.id, kopf);
+  if (detail.art === "ergebnis" && ergebnis) html = ergebnisSeite(kopf);
+  else if (detail.art === "uebung" || detail.art === "ergebnis") { detail = null; return zeigen(); }
+  else if (detail.art === "verb") html = verbSeite(detail.id, kopf);
   else if (detail.art === "konzept") html = konzeptSeite(detail.id, kopf);
   else html = einstellungsSeite(detail.id, kopf);
   i.innerHTML = `<div class="rollen">${html}</div>`;
@@ -293,6 +308,7 @@ function einstellungsSeite(id, kopf) {
 function inhaltKlick(e) {
   const t = e.target;
   if (t.closest('[data-aktion="zurueck"]')) return schliessen();
+  if (t.closest('[data-aktion="nochmal"]')) return uebungStarten(false);
   const u = t.closest("[data-umschalten]");
   if (u) return verbUmschalten(u.dataset.umschalten);
   const s = t.closest("[data-einstellung] button");
@@ -308,6 +324,78 @@ function darstellungSetzen() {
   const d = ansicht.darstellung;
   document.documentElement.dataset.thema = d === "dunkel" || (d === "auto" && matchMedia("(prefers-color-scheme: dark)").matches) ? "dunkel" : "hell";
   document.querySelector('meta[name="theme-color"]').content = document.documentElement.dataset.thema === "dunkel" ? "#17120f" : "#f7f2ee";
+}
+
+// ---------------------------------------------------------------- Training
+function trainingsListen() {
+  const st = staende(), aktiv = aktiveKonzepte(st), meine = meineVerben();
+  return { st, aktiv, listen: Object.fromEntries(aktiv.map((k) => [k, abfragen(meine, k, formVorhanden)])) };
+}
+
+/** Was steht heute an? Zahl fälliger und neuer Abfragen, nächste Fälligkeit als Text. */
+function heute() {
+  if (!auswahl.size) return { faellig: 0, neu: 0 };
+  const { listen } = trainingsListen(), jetzt = Date.now(), alle = Object.values(listen).flat();
+  const faellig = alle.filter((s) => lernstand[s] && lernstand[s].faellig <= jetzt).length;
+  const neu = alle.filter((s) => !lernstand[s]).length;
+  const spaeter = alle.map((s) => lernstand[s]?.faellig).filter((f) => f > jetzt).sort((a, b) => a - b)[0];
+  let naechste = "";
+  if (spaeter) {
+    const h = Math.round((spaeter - jetzt) / 3600000);
+    naechste = h < 1 ? "in weniger als einer Stunde" : h < 24 ? `in ${h} Stunde${h === 1 ? "" : "n"}` : `in ${Math.round(h / 24)} Tag${Math.round(h / 24) === 1 ? "" : "en"}`;
+  }
+  return { faellig, neu, naechste };
+}
+
+function uebungStarten(trotzdem) {
+  training?.uebung.beenden();
+  const { st, aktiv, listen } = trainingsListen();
+  const aufgaben = mischen(uebung(listen, lernstand, { jetzt: trotzdem ? Infinity : Date.now(), groesse: 20, neue: trotzdem ? 0 : 12 }));
+  if (!aufgaben.length) return melden("Gerade gibt es nichts zu üben.");
+  training = {
+    vorher: { st, aktiv },
+    uebung: new Uebung({
+      aufgaben, lernstand, akzente: ansicht.akzente,
+      speichern: (s, e) => { lernstand[s] = e; db.schreiben("lernstand", { ...e, id: s }).catch((f) => melden(`Nicht gespeichert: ${f.message}`)); },
+      ende: (erg) => uebungEnde(erg),
+      schliessen: (erg) => uebungEnde(erg),
+    }),
+  };
+  ergebnis = null;
+  oeffnen({ art: "uebung", id: "uebung" });
+}
+
+function uebungEnde(erg) {
+  if (!training) return;
+  const vorher = training.vorher, st = staende(), aktiv = aktiveKonzepte(st);
+  training = null;
+  ergebnis = {
+    ...erg,
+    aenderungen: KONZEPTE.filter((k) => vorher.st[k.id].status !== st[k.id].status && st[k.id].status !== "neu")
+      .map((k) => ({ name: k.name, von: vorher.st[k.id].status, nach: st[k.id].status })),
+    neueZeiten: aktiv.filter((k) => !vorher.aktiv.includes(k)).map((k) => KONZEPT[k].name),
+  };
+  if (!erg.beantwortet) { ergebnis = null; detail = null; zeigen(); liste(); return; }
+  detail = { art: "ergebnis", id: "ergebnis" };
+  zeigen();
+  liste();
+}
+
+function ergebnisSeite(kopf) {
+  const e = ergebnis, quote = e.beantwortet ? Math.round((e.richtig / e.beantwortet) * 100) : 0;
+  const fehler = [...new Map(e.fehler.map((f) => [f.s, f])).values()];
+  const zeile = (f) => {
+    const [i, k, p] = f.s.split("|");
+    return `<tr><td>${esc(i)} · ${esc(KONZEPT[k].name)}${k === "ger" ? "" : ` · ${esc(PERSONEN[p])}`}</td><td><b>${esc(f.richtig)}</b></td></tr>`;
+  };
+  const { faellig, neu } = heute();
+  return `${kopf("Geschafft")}<div class="d-inhalt">
+    <div class="u-ergebnis"><div class="u-quote">${e.richtig}<span>/${e.beantwortet}</span></div><div class="grau">beim ersten Versuch richtig (${quote} %)</div></div>
+    ${e.neueZeiten.length ? `<div class="hinweisbox"><p><b>Neu im Training: ${esc(e.neueZeiten.join(", "))}.</b> Die bisherigen Zeiten sitzen gut genug.</p></div>` : ""}
+    ${e.aenderungen.length ? `<div class="gruppe"><h3>Dein Stand</h3>${e.aenderungen.map((a) => `<p>${esc(a.name)}: <span class="stand ${a.von}">${STAND_TEXT[a.von]}</span> → <span class="stand ${a.nach}">${STAND_TEXT[a.nach]}</span></p>`).join("")}</div>` : ""}
+    ${fehler.length ? `<div class="gruppe"><h3>Zum Merken</h3><table class="formen">${fehler.map(zeile).join("")}</table></div>` : ""}
+    <div class="knoepfe">${faellig || neu ? `<button class="knopf haupt" data-aktion="nochmal">Noch eine Übung</button>` : ""}
+      <button class="knopf" data-aktion="zurueck">Fertig</button></div></div>`;
 }
 
 // ---------------------------------------------------------------- Meldung, Updates
@@ -339,6 +427,9 @@ async function updatesEinrichten() {
   } catch (e) { /* ohne Offline-Dienst geht es auch */ }
   db.dauerhaft();
 }
+
+// iOS: Zwei-Finger-Zoom abfangen (Safari übergeht maximum-scale teilweise); Doppeltippen verhindert touch-action in app.css
+for (const g of ["gesturestart", "gesturechange"]) document.addEventListener(g, (e) => e.preventDefault(), { passive: false });
 
 darstellungSetzen();
 start();

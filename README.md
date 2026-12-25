@@ -54,6 +54,17 @@ Tagen), falsch → Fach 1 (noch einmal in derselben Übung).
 - Der Nutzer wählt nur Verben aus (Grundwortschatz, „+10 nächste“, einzeln). Verzeichnis und Nachschlagen zeigen begonnene und
   aktuelle Zeiten oben, den Rest unter „Weitere Zeiten“.
 
+## Trainer
+
+`trainer.js`: Übung mit bis zu 20 Abfragen (`lernen.uebung`: Fälliges zuerst, dann bis zu 12 neue, reihum aus den Zeiten, die neueste
+zuerst), gemischt, gleiche Verben nicht direkt hintereinander. Jede Antwort wird sofort gespeichert. Falsche Abfragen kommen am Ende
+noch einmal (höchstens zweimal). Auswahl: richtige Form + drei Verwechslungen (regelmäßig gebildete Fehlform, andere Person, andere Zeit).
+Tastatur: 1–4, Enter, Esc. Nichts fällig → „Trotzdem üben“ (Geübtes, am frühesten fällig zuerst, keine neuen).
+Auswertung: Quote beim ersten Versuch, Änderungen am Stand, neu dazugekommene Zeiten, Fehler zum Merken.
+
+**Kein Zoomen auf iOS:** Eingabefelder ≥ 16px (sonst zoomt Safari beim Antippen), `touch-action: manipulation` (Doppeltippen),
+`maximum-scale=1` und `gesturestart` abfangen (Zwei-Finger-Geste).
+
 ## Datenformat
 
 Nutzer haben echte Lernstände im Browser. Jede neue Version muss Datenbank und Backups jeder früheren Version lesen können.
@@ -64,8 +75,8 @@ Nutzer haben echte Lernstände im Browser. Jede neue Version muss Datenbank und 
 
 ## Stand und nächste Schritte
 
-0.1 (Testversion): Verbdaten, Konjugation, Lernlogik, Verzeichnis mit „Meine Verben“, Nachschlagen mit Bildung an hablar/comer/vivir,
-Stand-Übersicht. Als Nächstes: Trainer, Grammatiktexte, Backup, Browser-Tests, eigene Verben anlegen. Später: Vokabeltrainer, Abgleich
+0.2 (Testversion): Verbdaten, Konjugation, Lernlogik, Verzeichnis mit „Meine Verben“, Nachschlagen mit Bildung an hablar/comer/vivir,
+Trainer mit Stand-Übersicht. Als Nächstes: Grammatiktexte, Backup, Browser-Tests im Repo, eigene Verben anlegen. Später: Vokabeltrainer, Abgleich
 zwischen Geräten.
 
 ## Lizenz
