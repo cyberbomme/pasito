@@ -3,12 +3,14 @@
  * Speichert jede Antwort sofort (Callback `speichern`) – wer mittendrin aufhört, verliert nichts.
  * Falsch beantwortete Abfragen kommen am Ende der Übung noch einmal (höchstens zweimal je Übung).
  * Tastatur: 1–4 wählt, Enter prüft bzw. geht weiter, Esc beendet.
+ * Einstufung (`einstufung: true`): immer ganz tippen, nichts wird je Antwort gespeichert, keine Wiederholung – app.js wertet
+ * am Ende mit lernen.einstufen aus.
  */
-import { icon } from "./icons.js?v=2";
-import * as V from "./verben.js?v=2";
-import { KONZEPT, PERSONEN } from "./konzepte.js?v=2";
-import { abfrageArt, auswahl, teilen, pruefen, beantworten } from "./lernen.js?v=2";
-import { regelEndung } from "./konjugation.js?v=2";
+import { icon } from "./icons.js?v=3";
+import * as V from "./verben.js?v=3";
+import { KONZEPT, PERSONEN } from "./konzepte.js?v=3";
+import { abfrageArt, auswahl, teilen, pruefen, beantworten } from "./lernen.js?v=3";
+import { regelEndung } from "./konjugation.js?v=3";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const AKZENTE = ["á", "é", "í", "ó", "ú", "ñ", "ü"];
@@ -38,7 +40,7 @@ export function verwechslungen(i, k, p) {
 }
 
 export class Uebung {
-  /** o = { aufgaben, lernstand, akzente, speichern(schluessel, eintrag), ende(ergebnis), schliessen() } */
+  /** o = { aufgaben, lernstand, akzente, einstufung, speichern(schluessel, eintrag), ende(ergebnis), schliessen() } */
   constructor(o) {
     this.o = o;
     this.warteschlange = [...o.aufgaben];
@@ -69,7 +71,7 @@ export class Uebung {
     if (!s) return this.o.ende(this.ergebnis());
     const [i, k, pText] = s.split("|"), p = Number(pText);
     const richtig = V.form(i, k, p);
-    let art = abfrageArt(this.o.lernstand[s]);
+    let art = this.o.einstufung ? "tippen" : abfrageArt(this.o.lernstand[s]);
     let teil = null, wahl = null;
     if (art === "endung") { teil = teilen(richtig, regelEndung(i, k, p)); if (!teil) art = "tippen"; }
     if (art === "auswahl") { wahl = auswahl(richtig, verwechslungen(i, k, p)); if (wahl.length < 2) art = "tippen"; }
@@ -96,7 +98,7 @@ export class Uebung {
         <div class="u-fortschritt"><span style="width:${Math.round((fertig / gesamt) * 100)}%"></span></div>
         <span class="grau klein">${fertig + 1} / ${gesamt}</span></div>
       <div class="u-karte" data-s="${esc(a.s)}">
-        <div class="u-zeit">${esc(k.name)} <span class="grau">· ${esc(k.de)}</span></div>
+        <div class="u-zeit">${this.o.einstufung ? "Einstufung · " : ""}${esc(k.name)} <span class="grau">· ${esc(k.de)}</span></div>
         <div class="u-verb">${esc(a.i)} <span class="grau">${esc(kurz(v.de))}</span></div>
         <div class="u-person">${esc(person)}</div>
         ${feld}
@@ -148,12 +150,11 @@ export class Uebung {
     a.antwort = { eingabe, ...erg };
     this.n++;
     if (!this.erste.has(a.s)) this.erste.set(a.s, erg.richtig);
-    const eintrag = beantworten(this.o.lernstand[a.s], erg.richtig);
-    this.o.speichern(a.s, eintrag);
+    if (!this.o.einstufung) this.o.speichern(a.s, beantworten(this.o.lernstand[a.s], erg.richtig));
     if (!erg.richtig) {
       this.fehler.push({ s: a.s, eingabe, richtig: a.richtig });
       const w = this.wiederholt.get(a.s) ?? 0;
-      if (w < 2) { this.wiederholt.set(a.s, w + 1); this.warteschlange.push(a.s); }
+      if (w < 2 && !this.o.einstufung) { this.wiederholt.set(a.s, w + 1); this.warteschlange.push(a.s); }
     }
     // Rückmeldung
     this.wurzel.querySelectorAll("[data-wahl]").forEach((b) => {
@@ -181,6 +182,6 @@ export class Uebung {
   ergebnis() {
     this.beenden();
     const werte = [...this.erste.values()];
-    return { beantwortet: werte.length, richtig: werte.filter(Boolean).length, fehler: this.fehler };
+    return { beantwortet: werte.length, richtig: werte.filter(Boolean).length, fehler: this.fehler, erste: this.erste };
   }
 }

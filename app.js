@@ -3,14 +3,14 @@
  * Links (Mac) bzw. zuerst (iPhone) die Liste, rechts bzw. darübergeschoben der Inhalt. Zustand der Ansicht in localStorage
  * („pasito-ansicht“), Daten in IndexedDB (speicher.js).
  */
-import { icon } from "./icons.js?v=2";
-import * as db from "./speicher.js?v=2";
-import * as V from "./verben.js?v=2";
-import { KONZEPTE, KONZEPT, PERSONEN } from "./konzepte.js?v=2";
-import { abfragen, konzeptStand, aktiveKonzepte, uebung, mischen } from "./lernen.js?v=2";
-import { Uebung } from "./trainer.js?v=2";
+import { icon } from "./icons.js?v=3";
+import * as db from "./speicher.js?v=3";
+import * as V from "./verben.js?v=3";
+import { KONZEPTE, KONZEPT, PERSONEN } from "./konzepte.js?v=3";
+import { abfragen, konzeptStand, aktiveKonzepte, uebung, mischen, einstufungsFragen, einstufen, EINSTUFUNG_FRAGEN, EINSTUFUNG_GRENZE } from "./lernen.js?v=3";
+import { Uebung } from "./trainer.js?v=3";
 
-const VERSION = "0.2.0";
+const VERSION = "0.3.0";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const STAND_TEXT = { neu: "neu", lerne: "lerne ich", kann: "kann ich", wackelt: "wackelt" };
@@ -139,7 +139,8 @@ function konzeptListe(l, training) {
       "Wähle zuerst Verben aus (Bereich Verben), dann geht es los."}</p>
       <div class="knoepfe">${faellig || neu ? `<button class="knopf haupt" data-aktion="ueben" ${auswahl.size ? "" : "disabled"}>Übung starten</button>`
         : `<button class="knopf haupt" data-aktion="trotzdem" ${Object.keys(lernstand).length ? "" : "disabled"}>Trotzdem üben</button>`}</div>
-      <p class="klein" style="margin:10px 0 0">Neue Zeiten kommen von selbst dazu, sobald die bisherigen sitzen.</p></div>
+      <p class="klein" style="margin:10px 0 0">Neue Zeiten kommen von selbst dazu, sobald die bisherigen sitzen.${auswahl.size ?
+        " Kannst du eine Zeit schon? Tippe sie unten an und mach die Einstufung." : ""}</p></div>
       <div class="abschnitt">Dein Stand</div>`;
   }
   html += KONZEPTE.map((k) => {
@@ -272,6 +273,9 @@ function konzeptSeite(id, kopf) {
     <div class="d-inhalt">
       <p><b>${esc(k.de)}</b></p>
       ${st && st.gesamt ? `<p class="grau klein">Mit deinen Verben: ${st.gesamt} Formen, davon ${st.sicher} sicher (${Math.round(st.anteil * 100)} %), ${st.geuebt} schon geübt.</p>` : ""}
+      ${st && st.gesamt && st.status !== "kann" ? `<div class="hinweisbox"><p><b>Kannst du ${esc(k.name)} schon?</b> Mach die Einstufung: ${EINSTUFUNG_FRAGEN} Formen
+        deiner Verben ganz tippen. Ab ${Math.round(EINSTUFUNG_FRAGEN * EINSTUFUNG_GRENZE)} richtigen rücken alle Formen dieser Zeit vor und kommen
+        in den nächsten Tagen nur noch zur Bestätigung.</p><div class="knoepfe"><button class="knopf haupt" data-einstufung="${k.id}">Einstufung starten</button></div></div>` : ""}
       <p class="grau">Erklärung, Verwendung und Signalwörter folgen. Bis dahin die Bildung an den drei Vorbildern:</p>
       <div class="karten">${vorbilder.map((i) => `<div class="karte"><h3>${i}</h3><div class="unter">${esc(V.verb(i).de)}</div>${formTabelle(i, id, new Set())}</div>`).join("")}</div>
     </div>`;
@@ -309,6 +313,8 @@ function inhaltKlick(e) {
   const t = e.target;
   if (t.closest('[data-aktion="zurueck"]')) return schliessen();
   if (t.closest('[data-aktion="nochmal"]')) return uebungStarten(false);
+  const einst = t.closest("[data-einstufung]");
+  if (einst) return einstufungStarten(einst.dataset.einstufung);
   const u = t.closest("[data-umschalten]");
   if (u) return verbUmschalten(u.dataset.umschalten);
   const s = t.closest("[data-einstellung] button");
@@ -365,12 +371,37 @@ function uebungStarten(trotzdem) {
   oeffnen({ art: "uebung", id: "uebung" });
 }
 
-function uebungEnde(erg) {
+function einstufungStarten(k) {
+  training?.uebung.beenden();
+  const liste = abfragen(meineVerben(), k, formVorhanden);
+  const aufgaben = einstufungsFragen(liste);
+  if (!aufgaben.length) return melden("Wähle zuerst Verben aus.");
+  const st = staende();
+  training = {
+    vorher: { st, aktiv: aktiveKonzepte(st) }, einstufung: { k, liste },
+    uebung: new Uebung({ aufgaben, lernstand, akzente: ansicht.akzente, einstufung: true, speichern: () => {},
+      ende: (erg) => uebungEnde(erg), schliessen: (erg) => uebungEnde(erg) }),
+  };
+  ergebnis = null;
+  oeffnen({ art: "uebung", id: "uebung" });
+}
+
+async function uebungEnde(erg) {
   if (!training) return;
+  let einstufung = null;
+  if (training.einstufung && erg.beantwortet) {
+    // Abgebrochene Einstufung zählt nur, wenn alle Fragen beantwortet sind
+    if (erg.erste.size >= Math.min(EINSTUFUNG_FRAGEN, training.einstufung.liste.length)) {
+      const e = einstufen(training.einstufung.liste, erg.erste, lernstand);
+      const werte = Object.entries(e.neu).map(([id, x]) => ({ ...x, id }));
+      try { await db.mehrereSchreiben("lernstand", werte); Object.assign(lernstand, e.neu); } catch (f) { melden(`Nicht gespeichert: ${f.message}`); }
+      einstufung = { name: KONZEPT[training.einstufung.k].name, ...e, vorgerueckt: Object.keys(e.neu).length - e.gesamt };
+    } else erg = { ...erg, beantwortet: 0 };
+  }
   const vorher = training.vorher, st = staende(), aktiv = aktiveKonzepte(st);
   training = null;
   ergebnis = {
-    ...erg,
+    ...erg, einstufung,
     aenderungen: KONZEPTE.filter((k) => vorher.st[k.id].status !== st[k.id].status && st[k.id].status !== "neu")
       .map((k) => ({ name: k.name, von: vorher.st[k.id].status, nach: st[k.id].status })),
     neueZeiten: aktiv.filter((k) => !vorher.aktiv.includes(k)).map((k) => KONZEPT[k].name),
@@ -389,8 +420,15 @@ function ergebnisSeite(kopf) {
     return `<tr><td>${esc(i)} · ${esc(KONZEPT[k].name)}${k === "ger" ? "" : ` · ${esc(PERSONEN[p])}`}</td><td><b>${esc(f.richtig)}</b></td></tr>`;
   };
   const { faellig, neu } = heute();
-  return `${kopf("Geschafft")}<div class="d-inhalt">
-    <div class="u-ergebnis"><div class="u-quote">${e.richtig}<span>/${e.beantwortet}</span></div><div class="grau">beim ersten Versuch richtig (${quote} %)</div></div>
+  const es = e.einstufung;
+  const einstufungText = !es ? "" : es.bestanden
+    ? `<div class="hinweisbox"><p><b>Bestanden – ${esc(es.name)} ist eingestuft.</b> ${es.vorgerueckt} weitere Formen deiner Verben sind vorgerückt
+        und kommen in den nächsten Tagen einmal zur Bestätigung (ganz getippt).${es.gesamt - es.richtig ? " Die falschen übst du ab jetzt normal." : ""}</p></div>`
+    : `<div class="hinweisbox"><p><b>Noch nicht ganz.</b> Für die Einstufung braucht es ${Math.round(es.gesamt * EINSTUFUNG_GRENZE)} von ${es.gesamt}.
+        ${esc(es.name)} lernst du ganz normal im Training – die richtigen Formen sind schon vorgerückt.</p></div>`;
+  return `${kopf(es ? "Einstufung" : "Geschafft")}<div class="d-inhalt">
+    <div class="u-ergebnis"><div class="u-quote">${e.richtig}<span>/${e.beantwortet}</span></div><div class="grau">${es ? "richtig getippt" : "beim ersten Versuch richtig"} (${quote} %)</div></div>
+    ${einstufungText}
     ${e.neueZeiten.length ? `<div class="hinweisbox"><p><b>Neu im Training: ${esc(e.neueZeiten.join(", "))}.</b> Die bisherigen Zeiten sitzen gut genug.</p></div>` : ""}
     ${e.aenderungen.length ? `<div class="gruppe"><h3>Dein Stand</h3>${e.aenderungen.map((a) => `<p>${esc(a.name)}: <span class="stand ${a.von}">${STAND_TEXT[a.von]}</span> → <span class="stand ${a.nach}">${STAND_TEXT[a.nach]}</span></p>`).join("")}</div>` : ""}
     ${fehler.length ? `<div class="gruppe"><h3>Zum Merken</h3><table class="formen">${fehler.map(zeile).join("")}</table></div>` : ""}

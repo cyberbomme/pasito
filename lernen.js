@@ -19,8 +19,12 @@
  *
  * Einführung: Der Trainer nimmt das nächste Konzept der Lernreihenfolge dazu, sobald in jedem begonnenen Konzept
  * mind. 60 % der Abfragen in Fach 3 oder höher liegen.
+ *
+ * Einstufung (für Zeiten, die man schon kann): 10 Formen ganz tippen. Ab 8 richtigen ist sie bestanden – richtige → Fach 5,
+ * falsche → Fach 1, alle übrigen Formen der Zeit → Fach 4, verteilt über die nächsten 1–8 Tage zur Bestätigung.
+ * Nicht bestanden: nur die getesteten zählen (richtig → Fach 4, falsch → Fach 1).
  */
-import { KONZEPTE, KONZEPT } from "./konzepte.js?v=2";
+import { KONZEPTE, KONZEPT } from "./konzepte.js?v=3";
 
 export const FAELLIG_TAGE = [0, 1, 2, 4, 8, 16];
 export const SICHER = 5, KANN_ANTEIL = 0.8, WACKELT_ANTEIL = 0.2, WEITER_FACH = 3, WEITER_ANTEIL = 0.6;
@@ -96,6 +100,44 @@ export function mischen(liste, zufall = Math.random) {
     if (j > 0) [l[i], l[j]] = [l[j], l[i]];
   }
   return l;
+}
+
+export const EINSTUFUNG_FRAGEN = 10, EINSTUFUNG_GRENZE = 0.8;
+
+/** Fragen für die Einstufung: möglichst verschiedene Verben und Personen, aus den häufigeren Verben (vordere Hälfte von `liste`). */
+export function einstufungsFragen(liste, zufall = Math.random) {
+  const verbe = [...new Set(liste.map((s) => s.split("|")[0]))];
+  const vorne = new Set(verbe.slice(0, Math.max(EINSTUFUNG_FRAGEN, Math.ceil(verbe.length / 2))));
+  const kandidaten = mischen(liste.filter((s) => vorne.has(s.split("|")[0])), zufall);
+  const l = [], verben = new Set(), personen = new Map();
+  for (const runde of [1, 2, 3]) {
+    for (const s of kandidaten) {
+      if (l.length >= EINSTUFUNG_FRAGEN || l.includes(s)) continue;
+      const [v, , p] = s.split("|");
+      if (runde === 1 && (verben.has(v) || (personen.get(p) ?? 0) >= 2)) continue;
+      if (runde === 2 && verben.has(v)) continue;
+      l.push(s); verben.add(v); personen.set(p, (personen.get(p) ?? 0) + 1);
+    }
+  }
+  return l;
+}
+
+/**
+ * Wertet eine Einstufung aus. `antworten` = Map Schlüssel → richtig (erster Versuch). Gibt die neuen Einträge zurück
+ * (nur geänderte; Abfragen, die schon in Fach 4 oder 5 liegen, bleiben, wie sie sind).
+ */
+export function einstufen(liste, antworten, stand, { jetzt = Date.now(), zufall = Math.random } = {}) {
+  const gesamt = antworten.size, richtig = [...antworten.values()].filter(Boolean).length;
+  const bestanden = gesamt > 0 && richtig / gesamt >= EINSTUFUNG_GRENZE;
+  const neu = {};
+  const setzen = (s, fach, ok, tage) => {
+    const alt = stand[s] ?? { fach: 0, richtig: 0, falsch: 0, max: 0 };
+    neu[s] = { ...alt, fach, max: Math.max(alt.max, fach), richtig: alt.richtig + (ok === true ? 1 : 0), falsch: alt.falsch + (ok === false ? 1 : 0),
+      zuletzt: jetzt, faellig: jetzt + tage * TAG, eingestuft: true };
+  };
+  for (const [s, ok] of antworten) setzen(s, ok ? (bestanden ? 5 : 4) : 1, ok, ok ? FAELLIG_TAGE[bestanden ? 5 : 4] : NOCHMAL / TAG);
+  if (bestanden) for (const s of liste) if (!antworten.has(s) && !(stand[s]?.fach >= 4)) setzen(s, 4, null, 1 + Math.floor(zufall() * 8));
+  return { bestanden, richtig, gesamt, neu };
 }
 
 /** Wie wird abgefragt? "auswahl" | "endung" | "tippen" */

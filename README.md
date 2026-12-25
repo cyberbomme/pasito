@@ -51,6 +51,10 @@ Tagen), falsch → Fach 1 (noch einmal in derselben Übung).
   *wackelt* (war „kann ich“, > 20 % der sicheren Formen wieder gefallen). Neue Verben senken nur auf „lerne ich“.
 - **Lernreihenfolge** (`konzepte.js`): Presente, Gerundio, Perfecto, Indefinido, Imperfecto, Imperativo, Futuro, Condicional, … Die
   nächste Zeit kommt dazu, sobald in allen begonnenen ≥ 60 % der Formen in Fach 3 oder höher liegen.
+- **Einstufung** (Seite einer Zeit → „Einstufung starten“): 10 Formen deiner Verben ganz tippen (`lernen.einstufungsFragen`, verschiedene
+  Verben und Personen). Ab 8 richtigen bestanden (`lernen.einstufen`): richtige → Fach 5, falsche → Fach 1, alle übrigen Formen der Zeit
+  → Fach 4, fällig verteilt über 1–8 Tage (Bestätigung ganz getippt). Nicht bestanden: nur die getesteten (richtig → 4, falsch → 1).
+  Abgebrochen zählt nichts. Eine eingestufte Zeit gilt als gefestigt, die nächste kommt sofort dazu.
 - Der Nutzer wählt nur Verben aus (Grundwortschatz, „+10 nächste“, einzeln). Verzeichnis und Nachschlagen zeigen begonnene und
   aktuelle Zeiten oben, den Rest unter „Weitere Zeiten“.
 
@@ -75,7 +79,7 @@ Nutzer haben echte Lernstände im Browser. Jede neue Version muss Datenbank und 
 
 ## Stand und nächste Schritte
 
-0.2 (Testversion): Verbdaten, Konjugation, Lernlogik, Verzeichnis mit „Meine Verben“, Nachschlagen mit Bildung an hablar/comer/vivir,
+0.3 (Testversion): Einstufung. Verbdaten, Konjugation, Lernlogik, Verzeichnis mit „Meine Verben“, Nachschlagen mit Bildung an hablar/comer/vivir,
 Trainer mit Stand-Übersicht. Als Nächstes: Grammatiktexte, Backup, Browser-Tests im Repo, eigene Verben anlegen. Später: Vokabeltrainer, Abgleich
 zwischen Geräten.
 

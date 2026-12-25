@@ -2,7 +2,7 @@
  * Verbdaten für die Oberfläche: verben.json (einfache Zeiten, erzeugt mit tools/verben.py) plus selbst angelegte Verben,
  * ergänzt um die abgeleiteten Zeiten (konjugation.js). Markiert unregelmäßige Formen (Abweichung von den Regeln).
  */
-import { EINFACH, ZUSAMMENGESETZT, ergaenzen, konjugieren, regeln, reflexiv, musterLesen } from "./konjugation.js?v=2";
+import { EINFACH, ZUSAMMENGESETZT, ergaenzen, konjugieren, regeln, reflexiv, musterLesen } from "./konjugation.js?v=3";
 
 /** Grundwortschatz: was man im Alltag zuerst braucht – die drei Vorbilder hablar/comer/vivir eingeschlossen. */
 export const GRUNDWORTSCHATZ = ["ser", "estar", "tener", "haber", "hacer", "ir", "poder", "querer", "decir", "saber", "ver", "dar", "venir",

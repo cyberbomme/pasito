@@ -1,6 +1,6 @@
 // Tests für konjugation.js und lernen.js. Läuft mit JavaScriptCore (macOS: tools/pruefen.py) oder Node (CI): node tools/test_logik.mjs
 import { anhaengen, vorsilbe, regeln, konjugieren, betonung, regelEndung } from "../konjugation.js";
-import { beantworten, konzeptStand, aktiveKonzepte, uebung, pruefen, abfragen, schluessel, abfrageArt, teilen, auswahl, mischen } from "../lernen.js";
+import { beantworten, konzeptStand, aktiveKonzepte, uebung, pruefen, abfragen, schluessel, abfrageArt, teilen, auswahl, mischen, einstufungsFragen, einstufen } from "../lernen.js";
 
 const aus = globalThis.print ?? console.log;
 let fehler = 0, n = 0;
@@ -95,6 +95,23 @@ gleich(zwei, ["a|ger|0", "a|pres|0", "b|ger|0", "a|pres|1"], "neue Abfragen reih
 const gemischt = mischen(["a|x|0", "a|x|1", "a|x|2", "b|x|0", "c|x|0", "d|x|0"], () => 0.99);
 gleich(gemischt.every((s, i) => i === 0 || s.split("|")[0] !== gemischt[i - 1].split("|")[0] || s.startsWith("a")), true, "Mischen trennt gleiche Verben");
 gleich(gemischt.length, 6, "Mischen behält alles");
+
+// Einstufung
+const pl = abfragen(["ser", "estar", "tener", "ir", "hacer", "poder", "decir", "ver", "dar", "saber", "querer", "venir"], "pres");
+const ef = einstufungsFragen(pl, () => 0.3);
+gleich([ef.length, new Set(ef.map((s) => s.split("|")[0])).size], [10, 10], "Einstufung: 10 Fragen, verschiedene Verben");
+const ant = new Map(ef.map((s, i) => [s, i !== 0]));
+const e1 = einstufen(pl, ant, { [pl[71]]: { fach: 5, max: 5 } }, { jetzt: t0, zufall: () => 0.5 });
+gleich([e1.bestanden, e1.richtig, e1.gesamt], [true, 9, 10], "Einstufung bestanden (9/10)");
+gleich([e1.neu[ef[0]].fach, e1.neu[ef[1]].fach], [1, 5], "falsch → 1, richtig → 5");
+const uebrig = pl.find((s) => !ant.has(s) && s !== pl[71]);
+gleich([e1.neu[uebrig].fach, e1.neu[uebrig].faellig - t0], [4, 5 * TAG], "übrige → Fach 4, verteilt fällig");
+gleich(e1.neu[pl[71]], undefined, "schon sichere bleiben");
+gleich(Object.keys(e1.neu).length, pl.length - 1, "alle anderen eingestuft");
+const e2 = einstufen(pl, new Map(ef.map((s, i) => [s, i > 3])), {}, { jetzt: t0 });
+gleich([e2.bestanden, Object.keys(e2.neu).length, e2.neu[ef[5]].fach], [false, 10, 4], "nicht bestanden: nur getestete, richtig → 4");
+const nachher = { ...e1.neu };
+gleich(aktiveKonzepte({ pres: konzeptStand(pl, nachher) }), ["pres", "ger"], "nach Einstufung kommt die nächste Zeit");
 
 aus(fehler ? `${fehler} von ${n} Tests fehlgeschlagen` : `${n} Tests ok`);
 if (fehler && globalThis.process) process.exit(1);
