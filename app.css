@@ -154,6 +154,7 @@ table.formen s { color: var(--wackelt); }
 .g-abschnitt i { color: var(--auf-zart); }
 :root[data-thema="dunkel"] .g-abschnitt i { color: var(--auf-zart); }
 .g-signal { font-style: italic; }
+p.kurz i { color: var(--akzent); }
 .g-beispiele { display: grid; gap: 8px; }
 .d-inhalt .karten { margin-top: 10px; }
 .d-inhalt .hinweisbox { margin: 0 0 18px; }

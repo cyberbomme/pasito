@@ -103,7 +103,7 @@ geht sie zu (Lösung sichtbar), „Weiter“ öffnet sie wieder. Felder bekommen
   und Einstellungen (`backup.js`, FASSUNG 1). iPhone: Teilen-Menü (`navigator.share` mit Datei), sonst Download. Einspielen:
   Vorschau, dann **Zusammenführen** (Verben und Zeiten vereint, je Form der neuere Stand nach `zuletzt`, Einstellungen von hier)
   oder **Ersetzen** (mit Rückfrage; `speicher.allesErsetzen` leert und füllt alles in einer Transaktion), danach Neuladen.
-  Erinnerung im Training ab 30 geübten Formen, wenn die letzte Sicherung länger als 14 Tage her ist (meta `letztesBackup`).
+  Datum der letzten Sicherung (meta `letztesBackup`) nur unter Einstellungen → Daten & Backup.
 - **Zeiten von Hand** (Seite einer Zeit → „Zum Training hinzufügen“, meta `zeiten`): kommen zu den automatisch aktiven dazu
   (`lernen.aktiveKonzepte(staende, manuell)`); noch nicht geübte halten die automatische Einführung nicht auf und lassen sich
   wieder herausnehmen. Geübte gelten wie begonnene.

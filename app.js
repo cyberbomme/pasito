@@ -3,16 +3,16 @@
  * Links (Mac) bzw. zuerst (iPhone) die Liste, rechts bzw. darübergeschoben der Inhalt. Zustand der Ansicht in localStorage
  * („pasito-ansicht“), Daten in IndexedDB (speicher.js).
  */
-import { icon } from "./icons.js?v=9";
-import * as db from "./speicher.js?v=9";
-import * as V from "./verben.js?v=9";
-import { KONZEPTE, KONZEPT, PERSONEN } from "./konzepte.js?v=9";
-import { abfragen, konzeptStand, aktiveKonzepte as aktiveKonzepteAlle, uebung, mischen, schluessel, verbUebung, einstufungsFragen, einstufen, EINSTUFUNG_FRAGEN, EINSTUFUNG_GRENZE } from "./lernen.js?v=9";
-import { Uebung } from "./trainer.js?v=9";
-import { ZEITEN, THEMEN } from "./grammatik.js?v=9";
-import * as B from "./backup.js?v=9";
+import { icon } from "./icons.js?v=10";
+import * as db from "./speicher.js?v=10";
+import * as V from "./verben.js?v=10";
+import { KONZEPTE, KONZEPT, PERSONEN, kurzText } from "./konzepte.js?v=10";
+import { abfragen, konzeptStand, aktiveKonzepte as aktiveKonzepteAlle, uebung, mischen, schluessel, verbUebung, einstufungsFragen, einstufen, EINSTUFUNG_FRAGEN, EINSTUFUNG_GRENZE } from "./lernen.js?v=10";
+import { Uebung } from "./trainer.js?v=10";
+import { ZEITEN, THEMEN } from "./grammatik.js?v=10";
+import * as B from "./backup.js?v=10";
 
-const VERSION = "0.8.0";
+const VERSION = "0.8.1";
 
 // ---------------------------------------------------------------- Fehler festhalten (Einstellungen → Daten & Backup → Diagnose)
 const FEHLER = "pasito-fehler";
@@ -170,8 +170,6 @@ function konzeptListe(l, training) {
       "Wähle zuerst Verben aus (Bereich Verben), dann geht es los."}</p>
       <div class="knoepfe">${faellig || neu ? `<button class="knopf haupt" data-aktion="ueben" ${auswahl.size ? "" : "disabled"}>Übung starten</button>`
         : `<button class="knopf haupt" data-aktion="trotzdem" ${Object.keys(lernstand).length ? "" : "disabled"}>Trotzdem üben</button>`}</div>
-      ${Object.keys(lernstand).length >= 30 && Date.now() - letztesBackup > 14 * 864e5 ? `<p class="klein" style="margin:10px 0 0">💾 ${letztesBackup ?
-        `Letzte Sicherung vor ${Math.floor((Date.now() - letztesBackup) / 864e5)} Tagen.` : "Noch keine Sicherung."} <a href="#" data-zur-sicherung>Jetzt sichern</a></p>` : ""}
       <p class="klein" style="margin:10px 0 0">Neue Zeiten kommen von selbst dazu, sobald die bisherigen sitzen – oder du nimmst eine Zeit unten selbst dazu.${auswahl.size ?
         " Kannst du eine Zeit schon? Tippe sie unten an und mach die Einstufung." : ""}</p></div>
       <div class="abschnitt">Dein Stand</div>`;
@@ -180,13 +178,13 @@ function konzeptListe(l, training) {
     const s = st[k.id];
     const zeigeBalken = auswahl.size && s.status !== "neu";
     return `<div class="zeile${detail?.id === k.id ? " aktiv" : ""}" data-konzept="${k.id}" role="button" tabindex="0">
-      <div class="text"><div class="haupt">${esc(k.name)}</div><div class="neben">${esc(k.de)}</div>
+      <div class="text"><div class="haupt">${esc(k.name)}</div><div class="neben">${esc(kurzText(k))}</div>
       ${zeigeBalken ? `<div class="balken"><span style="width:${Math.round(s.anteil * 100)}%"></span></div>` : ""}</div>
       ${auswahl.size ? `<span class="stand ${s.status}">${aktiv.has(k.id) && s.status === "neu" ? "jetzt dran" : STAND_TEXT[s.status]}</span>` : ""}</div>`;
   }).join("");
   if (!training) {
     html += `<div class="abschnitt">Themen</div>` + THEMEN.map((t) => `<div class="zeile${detail?.id === t.id ? " aktiv" : ""}" data-thema="${t.id}" role="button" tabindex="0">
-      <div class="text"><div class="haupt">${esc(t.name)}</div><div class="neben">${esc(t.de)}</div></div>${icon("chevron-right")}</div>`).join("");
+      <div class="text"><div class="haupt">${esc(t.name)}</div><div class="neben">${esc(kurzText(t))}</div></div>${icon("chevron-right")}</div>`).join("");
   }
   l.innerHTML = html;
 }
@@ -201,7 +199,6 @@ async function listenKlick(e) {
   const t = e.target;
   const umschalten = t.closest("[data-umschalten]");
   if (umschalten) return verbUmschalten(umschalten.dataset.umschalten);
-  if (t.closest("[data-zur-sicherung]")) { e.preventDefault(); bereichWaehlen("einstellungen"); return oeffnen({ art: "seite", id: "daten" }); }
   const filter = t.closest("[data-filter]");
   if (filter) { ansicht.filter = filter.dataset.filter; merken(); return liste(); }
   const aktion = t.closest("[data-aktion]")?.dataset.aktion;
@@ -326,7 +323,7 @@ function verbSeite(i, kopf) {
   const karte = (k) => {
     const vs = drin ? konzeptStand(abfragen([i], k.id, formVorhanden), lernstand) : null;
     return `<div class="karte"><h3>${esc(k.name)}${vs && vs.status !== "neu" ? `<span class="stand ${vs.status}">${STAND_TEXT[vs.status]}</span>` : ""}</h3>
-    <div class="unter">${esc(k.de)}</div>${formTabelle(i, k.id, unreg, drin)}</div>`;
+    <div class="unter">${esc(kurzText(k))}</div>${formTabelle(i, k.id, unreg, drin)}</div>`;
   };
   return `${kopf(esc(i), `<button class="knopf${drin ? "" : " haupt"}" data-umschalten="${esc(i)}">${drin ? "Entfernen" : "Hinzufügen"}</button>`)}
     <div class="d-inhalt">
@@ -348,7 +345,7 @@ function konzeptSeite(id, kopf) {
   const st = auswahl.size ? staende()[id] : null;
   return `${kopf(esc(k.name), st && st.status !== "neu" ? `<span class="stand ${st.status}">${STAND_TEXT[st.status]}</span>` : "")}
     <div class="d-inhalt">
-      <p><b>${esc(k.de)}</b></p>
+      <p class="kurz"><b>${esc(k.de)}</b> · ${esc(k.wozu)} · <i>${esc(k.bsp)}</i></p>
       ${st && st.gesamt ? `<p class="grau klein">Mit deinen Verben: ${st.gesamt} Formen, davon ${st.sicher} sicher (${Math.round(st.anteil * 100)} %), ${st.geuebt} schon geübt.</p>` : ""}
       ${trainingsBox(k, st)}
       ${ansicht.bereich === "training" ? einstufungsBox(k, st) : ""}
@@ -398,7 +395,7 @@ const beispielTabelle = (b) => b?.length ? `<div class="g-abschnitt"><h3>Beispie
 function themaSeite(id, kopf) {
   const t = THEMEN.find((x) => x.id === id);
   if (!t) return kopf("Nicht gefunden");
-  return `${kopf(esc(t.name))}<div class="d-inhalt"><p><b>${esc(t.de)}</b></p>
+  return `${kopf(esc(t.name))}<div class="d-inhalt"><p class="kurz"><b>${esc(t.de)}</b> · ${esc(t.wozu)} · <i>${esc(t.bsp)}</i></p>
     ${t.abschnitte.map(([titel, text]) => `<div class="g-abschnitt"><h3>${titel}</h3><p>${text}</p></div>`).join("")}
     ${beispielTabelle(t.beispiele)}</div>`;
 }

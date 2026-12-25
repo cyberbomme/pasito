@@ -6,12 +6,12 @@
  * Einstufung (`einstufung: true`): immer ganz tippen, nichts wird je Antwort gespeichert, keine Wiederholung – app.js wertet
  * am Ende mit lernen.einstufen aus.
  */
-import { icon } from "./icons.js?v=9";
-import * as V from "./verben.js?v=9";
-import { KONZEPT, PERSONEN } from "./konzepte.js?v=9";
-import { abfrageArt, auswahl, teilen, pruefen, beantworten, zusaetzlich } from "./lernen.js?v=9";
-import { regelEndung } from "./konjugation.js?v=9";
-import { beispiel } from "./beispiele.js?v=9";
+import { icon } from "./icons.js?v=10";
+import * as V from "./verben.js?v=10";
+import { KONZEPT, PERSONEN, kurzText } from "./konzepte.js?v=10";
+import { abfrageArt, auswahl, teilen, pruefen, beantworten, zusaetzlich } from "./lernen.js?v=10";
+import { regelEndung } from "./konjugation.js?v=10";
+import { beispiel } from "./beispiele.js?v=10";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const AKZENTE = ["á", "é", "í", "ó", "ú", "ñ", "ü"];
@@ -140,7 +140,7 @@ export class Uebung {
         <span class="grau klein">${fertig + 1} / ${gesamt}</span></div>
       <div class="u-karte" data-s="${esc(a.s)}">
         <div class="u-zeit">${this.o.einstufung ? "Einstufung · " : ""}${esc(k.name)}</div>
-        <div class="u-zeitde">${esc(k.de)}</div>
+        <div class="u-zeitde">${esc(kurzText(k))}</div>
         <div class="u-verb">${esc(a.i)}</div>
         <div class="u-bedeutung">${esc(kurz(v.de))}</div>
         <div class="u-satz">${this.luecke()}</div>

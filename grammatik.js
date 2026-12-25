@@ -168,42 +168,42 @@ export const ZEITEN = {
 
 /** Themen ohne eigene Abfrage, nur zum Nachschlagen. */
 export const THEMEN = [
-  { id: "reflexiv", name: "Reflexive Verben", de: "levantarse, llamarse: Pronomen und Stellung", abschnitte: [
+  { id: "reflexiv", name: "Reflexive Verben", de: "Verben mit se", wozu: "Pronomen und ihre Stellung", bsp: "me levanto", abschnitte: [
     ["Pronomen", "<b>me, te, se, nos, os, se</b> – passend zur Person: <i>me levanto, te levantas, se levanta, nos levantamos, os levantáis, se levantan</i>."],
     ["Stellung", "<b>Vor</b> dem konjugierten Verb und vor haber: <i>me levanto, me he levantado</i>.<br><b>Angehängt</b> an Infinitiv, Gerundio und bejahten Imperativ: <i>levantarse, levantándose, ¡levántate!</i> (oft mit Akzent).<br>Beim <b>verneinten</b> Imperativ wieder davor: <i>¡no te levantes!</i><br>Bei Infinitiv und Gerundio auch vor dem konjugierten Verb möglich: <i>me voy a levantar = voy a levantarme</i>."],
     ["Bedeutung", "Viele spanische reflexive Verben sind im Deutschen nicht reflexiv: <i>levantarse</i> (aufstehen), <i>llamarse</i> (heißen), <i>quedarse</i> (bleiben), <i>irse</i> (weggehen), <i>dormirse</i> (einschlafen), <i>casarse</i> (heiraten).<br>Mit und ohne <i>se</i> oft verschieden: <i>ir</i> (gehen) – <i>irse</i> (weggehen), <i>dormir</i> (schlafen) – <i>dormirse</i> (einschlafen), <i>llamar</i> (rufen) – <i>llamarse</i> (heißen), <i>poner</i> (stellen) – <i>ponerse</i> (anziehen; werden)."],
     ["Körperteile und Kleidung", "Mit Artikel statt Possessiv: <i>Me lavo las manos</i> (ich wasche mir die Hände), <i>Se pone la chaqueta</i> (sie zieht ihre Jacke an)."],
   ], beispiele: [["¿Cómo te llamas?", "Wie heißt du?"], ["Nos levantamos a las siete.", "Wir stehen um sieben auf."], ["¡No os vayáis todavía!", "Geht noch nicht weg!"]] },
-  { id: "stammwechsel", name: "Stammwechsel", de: "e → ie, o → ue, e → i", abschnitte: [
+  { id: "stammwechsel", name: "Stammwechsel", de: "Vokalwechsel im Stamm", wozu: "e → ie, o → ue, e → i", bsp: "pienso", abschnitte: [
     ["Wann?", "Wenn der Stammvokal <b>betont</b> ist: im Presente bei yo, tú, él, ellos – nicht bei nosotros und vosotros (die „Stiefelform“). Ebenso im Subjuntivo presente und im Imperativ."],
     ["e → ie", "pensar (pienso), querer (quiero), empezar (empiezo), entender (entiendo), cerrar (cierro), preferir (prefiero), sentir (siento), despertarse (me despierto)."],
     ["o → ue", "poder (puedo), volver (vuelvo), dormir (duermo), contar (cuento), encontrar (encuentro), costar (cuesta), recordar (recuerdo); <i>jugar</i>: u → ue (juego)."],
     ["e → i", "Nur -ir-Verben: pedir (pido), repetir (repito), servir (sirvo), seguir (sigo), vestirse (me visto), elegir (elijo)."],
     ["Zusätzlich bei -ir-Verben", "e → i und o → u auch in unbetonten Formen: Indefinido 3. Person (pidió, sintió, durmió), Subjuntivo nosotros/vosotros (pidamos, durmáis), Subjuntivo imperfecto (pidiera, durmiera), Gerundio (pidiendo, durmiendo)."],
   ], beispiele: [["¿Puedes ayudarme?", "Kannst du mir helfen?"], ["Podemos ayudarte.", "Wir können dir helfen."], ["Anoche durmió mal.", "Letzte Nacht hat er schlecht geschlafen."]] },
-  { id: "ser_estar", name: "ser oder estar", de: "zwei Verben für „sein“", abschnitte: [
+  { id: "ser_estar", name: "ser oder estar", de: "zwei Verben für „sein“", wozu: "Wesen oder Zustand", bsp: "es / está", abschnitte: [
     ["ser – was etwas ist", "Wesen und Eigenschaften (<i>es simpática</i>), Herkunft (<i>soy de Hamburgo</i>), Beruf (<i>es médico</i>), Material (<i>es de madera</i>), Uhrzeit und Datum (<i>son las tres, hoy es lunes</i>), Besitz (<i>es mío</i>), Ort eines <b>Ereignisses</b> (<i>la fiesta es en mi casa</i>)."],
     ["estar – wie oder wo etwas ist", "Zustand und Befinden (<i>estoy cansado, ¿cómo estás?</i>), <b>Lage</b> von Personen und Dingen (<i>Madrid está en España</i>), Ergebnis (<i>la puerta está abierta</i>), Verlaufsform (<i>estoy comiendo</i>)."],
     ["Bedeutung wechselt", "<i>ser listo</i> (klug) – <i>estar listo</i> (fertig) · <i>ser aburrido</i> (langweilig) – <i>estar aburrido</i> (gelangweilt) · <i>ser rico</i> (reich) – <i>estar rico</i> (lecker) · <i>ser malo</i> (schlecht) – <i>estar malo</i> (krank) · <i>ser bueno</i> (gut) – <i>estar bueno</i> (lecker; attraktiv)."],
     ["hay oder estar?", "<b>hay</b> = es gibt (unbestimmt, Existenz): <i>Hay un bar en la esquina.</i> – <b>estar</b> für etwas Bestimmtes: <i>El bar está en la esquina.</i>"],
   ], beispiele: [["Soy alemana, pero estoy en Madrid.", "Ich bin Deutsche, aber ich bin (gerade) in Madrid."], ["La sopa está fría.", "Die Suppe ist kalt."], ["El concierto es en el estadio.", "Das Konzert findet im Stadion statt."]] },
-  { id: "indef_impf", name: "Indefinido oder Imperfecto", de: "was passierte – wie es war", abschnitte: [
+  { id: "indef_impf", name: "Indefinido oder Imperfecto", de: "Vergangenheit erzählen", wozu: "was geschah oder wie es war", bsp: "hablé / hablaba", abschnitte: [
     ["Indefinido = Vordergrund", "Abgeschlossene Handlungen, Ereignisse, die die Geschichte voranbringen: <i>Llegué, abrí la puerta y vi a Ana.</i> Frage: <b>Was passierte dann?</b>"],
     ["Imperfecto = Hintergrund", "Beschreibung, Umstände, Gewohnheiten, laufende Handlungen: <i>Era tarde, llovía y yo estaba cansado.</i> Frage: <b>Wie war es? Was war gerade?</b>"],
     ["Zusammen", "Die laufende Handlung (Imperfecto) wird von einer neuen unterbrochen (Indefinido): <i>Dormía cuando sonó el teléfono.</i>"],
     ["Signalwörter", "Indefinido: ayer, el año pasado, una vez, de repente, en 2010 · Imperfecto: antes, siempre, a menudo, todos los días, mientras, de niño."],
   ], beispiele: [["Cuando era pequeño, iba mucho a la playa.", "Als ich klein war, ging ich oft an den Strand."], ["Un día fui a la playa y encontré una moneda.", "Eines Tages ging ich an den Strand und fand eine Münze."], ["Hacía frío, así que me puse el abrigo.", "Es war kalt, also zog ich den Mantel an."]] },
-  { id: "perf_indef", name: "Perfecto oder Indefinido", de: "in Spanien: Zeitraum offen oder abgeschlossen", abschnitte: [
+  { id: "perf_indef", name: "Perfecto oder Indefinido", de: "Vergangenheit einordnen", wozu: "Zeitraum offen oder abgeschlossen", bsp: "he hablado / hablé", abschnitte: [
     ["Perfecto", "Der Zeitraum ist <b>noch nicht vorbei</b>: hoy, esta mañana, esta semana, este año – oder es gibt keinen Zeitpunkt (Erfahrung): ya, nunca, alguna vez, todavía no."],
     ["Indefinido", "Der Zeitraum ist <b>abgeschlossen</b>: ayer, anoche, la semana pasada, en 2019, hace un mes."],
     ["Lateinamerika", "Dort steht in beiden Fällen meist das Indefinido: <i>Hoy trabajé mucho.</i>"],
   ], beispiele: [["Esta semana he trabajado mucho.", "Diese Woche habe ich viel gearbeitet."], ["La semana pasada trabajé mucho.", "Letzte Woche habe ich viel gearbeitet."], ["¿Alguna vez has comido pulpo?", "Hast du schon mal Tintenfisch gegessen?"]] },
-  { id: "umschreibungen", name: "Verb + Infinitiv", de: "ir a, acabar de, volver a, tener que …", abschnitte: [
+  { id: "umschreibungen", name: "Verb + Infinitiv", de: "Umschreibungen", wozu: "Zukunft, Pflicht, gerade getan", bsp: "voy a hablar", abschnitte: [
     ["ir a + Infinitiv", "Nahe Zukunft und Absicht – die häufigste Zukunft im Alltag: <i>Voy a llamar a mi madre.</i>"],
     ["Weitere", "<b>acabar de</b> + Inf. = gerade getan haben (<i>acabo de llegar</i>) · <b>volver a</b> + Inf. = wieder tun (<i>vuelve a llover</i>) · <b>tener que</b> + Inf. = müssen (<i>tengo que trabajar</i>) · <b>hay que</b> + Inf. = man muss · <b>soler</b> + Inf. = gewöhnlich tun (<i>suelo desayunar en casa</i>) · <b>dejar de</b> + Inf. = aufhören zu · <b>empezar a</b> + Inf. = anfangen zu · <b>estar a punto de</b> + Inf. = gerade dabei sein, etwas zu tun."],
     ["Pronomen", "Davor oder angehängt: <i>lo voy a comprar = voy a comprarlo</i>."],
   ], beispiele: [["Vamos a cenar fuera.", "Wir gehen auswärts essen."], ["Acabo de ver a Pedro.", "Ich habe gerade Pedro gesehen."], ["Tienes que probarlo.", "Du musst es probieren."]] },
-  { id: "akzente", name: "Betonung und Akzente", de: "wann ein Akzent steht", abschnitte: [
+  { id: "akzente", name: "Betonung und Akzente", de: "Schreibung", wozu: "wann ein Akzent steht", bsp: "hablo / habló", abschnitte: [
     ["Grundregel", "Endet ein Wort auf <b>Vokal, -n oder -s</b>, wird die vorletzte Silbe betont (<i>hablo, comen</i>); sonst die letzte (<i>hablar, ciudad</i>). Weicht die Betonung davon ab, steht ein Akzent: <i>habló, café, árbol, rápido</i>."],
     ["Bei Verben wichtig", "Der Akzent unterscheidet Formen: <i>hablo</i> (ich spreche) – <i>habló</i> (er sprach) · <i>hable</i> – <i>hablé</i> · <i>esta</i> – <i>está</i>."],
     ["Pronomen angehängt", "Mit angehängten Pronomen wandert die Betonung nicht – darum oft ein neuer Akzent: <i>compra → cómpralo, di → dímelo, levantando → levantándose</i>."],
