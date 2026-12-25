@@ -16,6 +16,7 @@ Spanisch aus Spanien (mit *vosotros*).
 | `grammatik.js` | Texte für Nachschlagen: je Zeit Verwendung, Bildung, Achtung, Signalwörter, Beispiele; Themen (reflexiv, ser/estar …) |
 | `lernen.js` | Leitner-Fächer, Art der Abfrage je Fach, Stand je Konzept, Übung zusammenstellen, Antwort prüfen |
 | `speicher.js` | IndexedDB |
+| `zeichen.js` | Kennzeichen je Zeit (Familienfarbe, Zeitstrahl-Symbol) und Verweise |
 | `backup.js` | Sicherung: erstellen, lesen/prüfen, zusammenführen (ohne Oberfläche) |
 | `verben.json` | Verbformen (erzeugt mit `tools/verben.py`, nicht von Hand ändern) |
 | `sw.js` | Offline: alle App-Dateien samt `verben.json` |
@@ -97,6 +98,15 @@ geht sie zu (Lösung sichtbar), „Weiter“ öffnet sie wieder. Felder bekommen
 **Kein Zoomen auf iOS:** Eingabefelder ≥ 16px (sonst zoomt Safari beim Antippen), `touch-action: manipulation` (Doppeltippen),
 `maximum-scale=1` und `gesturestart` abfangen (Zwei-Finger-Geste).
 
+## Kennzeichen und Verweise
+
+- **Kennzeichen** (`zeichen.js`): fünf Familien mit Farbe (`--f-…`, hell/dunkel) – Gegenwart, Vergangenheit, Zukunft & Konditional,
+  Subjuntivo, Imperativ – und je Zeit ein Zeitstrahl-Symbol (Punkt = wann, Balken = Dauer, Linie zum Jetzt = Bezug zu heute,
+  hohler Ring = hypothetisch, gestrichelt = Subjuntivo, ! = Imperativ). Im Trainer vor dem Zeitnamen, in Listen, auf Verb- und Zeitseiten.
+- **Verweise** (`<a class="lk" data-ziel="verb:tener|zeit:indef|thema:reflexiv">`, dezent gepunktet unterstrichen): auf der Verbseite,
+  in Grammatiktexten (automatisch: kursive Verben/Zeitnamen und Verben in Klammern, `verlinken` in app.js), in der Auswertung, im Trainer
+  nach der Antwort. Folgen merkt die Herkunft (`stapel`), oben steht „‹ Herkunft“; am iPhone auch per Zurück-Geste (history).
+
 ## Sicherung und Zeiten von Hand
 
 - **Sicherung** (Einstellungen → Daten & Backup): JSON-Datei mit Auswahl, eigenen Verben, Lernstand (samt Verlauf), Zeiten von Hand
@@ -118,7 +128,7 @@ Nutzer haben echte Lernstände im Browser. Jede neue Version muss Datenbank und 
 
 ## Stand und nächste Schritte
 
-0.8 (Testversion): Sicherung, Zeiten von Hand. Gezielte Übung je Verb. Lernstand und Fehlerhistorie je Verb, weniger Klicks, Tastatur bleibt offen. Grammatiktexte, Beispielsätze im Trainer, Trainer als Lückentext, Einstufung. Verbdaten, Konjugation, Lernlogik, Verzeichnis mit „Meine Verben“, Nachschlagen mit Bildung an hablar/comer/vivir,
+0.9 (Testversion): Kennzeichen je Zeit, Verweise mit Zurück. 0.8: Sicherung, Zeiten von Hand. Gezielte Übung je Verb. Lernstand und Fehlerhistorie je Verb, weniger Klicks, Tastatur bleibt offen. Grammatiktexte, Beispielsätze im Trainer, Trainer als Lückentext, Einstufung. Verbdaten, Konjugation, Lernlogik, Verzeichnis mit „Meine Verben“, Nachschlagen mit Bildung an hablar/comer/vivir,
 Trainer mit Stand-Übersicht. Als Nächstes: Beispielsätze für weitere Verben, Browser-Tests im Repo, eigene Verben anlegen. Später: Vokabeltrainer, Abgleich
 zwischen Geräten.
 

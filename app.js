@@ -3,16 +3,17 @@
  * Links (Mac) bzw. zuerst (iPhone) die Liste, rechts bzw. darübergeschoben der Inhalt. Zustand der Ansicht in localStorage
  * („pasito-ansicht“), Daten in IndexedDB (speicher.js).
  */
-import { icon } from "./icons.js?v=10";
-import * as db from "./speicher.js?v=10";
-import * as V from "./verben.js?v=10";
-import { KONZEPTE, KONZEPT, PERSONEN, kurzText } from "./konzepte.js?v=10";
-import { abfragen, konzeptStand, aktiveKonzepte as aktiveKonzepteAlle, uebung, mischen, schluessel, verbUebung, einstufungsFragen, einstufen, EINSTUFUNG_FRAGEN, EINSTUFUNG_GRENZE } from "./lernen.js?v=10";
-import { Uebung } from "./trainer.js?v=10";
-import { ZEITEN, THEMEN } from "./grammatik.js?v=10";
-import * as B from "./backup.js?v=10";
+import { icon } from "./icons.js?v=11";
+import * as db from "./speicher.js?v=11";
+import * as V from "./verben.js?v=11";
+import { KONZEPTE, KONZEPT, PERSONEN, kurzText } from "./konzepte.js?v=11";
+import { abfragen, konzeptStand, aktiveKonzepte as aktiveKonzepteAlle, uebung, mischen, schluessel, verbUebung, einstufungsFragen, einstufen, EINSTUFUNG_FRAGEN, EINSTUFUNG_GRENZE } from "./lernen.js?v=11";
+import { Uebung } from "./trainer.js?v=11";
+import { ZEITEN, THEMEN } from "./grammatik.js?v=11";
+import * as B from "./backup.js?v=11";
+import { symbol, farbe, verweis } from "./zeichen.js?v=11";
 
-const VERSION = "0.8.1";
+const VERSION = "0.9.0";
 
 // ---------------------------------------------------------------- Fehler festhalten (Einstellungen → Daten & Backup → Diagnose)
 const FEHLER = "pasito-fehler";
@@ -52,6 +53,13 @@ let ergebnis = null;       // Auswertung der letzten Übung
 let manuell = [];          // von Hand zum Training hinzugefügte Zeiten (meta „zeiten“)
 let letztesBackup = 0;     // Zeitpunkt der letzten Sicherung (meta „letztesBackup“)
 let einspielen = null;     // gelesene Sicherung, die auf „Zusammenführen“/„Ersetzen“ wartet
+let stapel = [];           // Herkunft beim Folgen von Verweisen: [{ bereich, detail, titel }] – „‹ Herkunft“ führt zurück
+const schmal = () => matchMedia("(max-width: 819.98px)").matches;
+const verbLk = (i) => (V.verb(i) ? verweis(`verb:${i}`, esc(i)) : esc(i));
+const zeitLk = (k, text = KONZEPT[k].name) => verweis(`zeit:${k}`, esc(text));
+/** Zeitname mit Symbol in Familienfarbe (für Überschriften). */
+const zeitMarke = (k, html = esc(KONZEPT[k].name)) => `<span class="zeitmarke" style="--fam:${farbe(k)}">${symbol(k)}${html}</span>`;
+
 /** Aktive Zeiten: automatisch (lernen.js) plus die von Hand hinzugefügten. */
 const aktiveKonzepte = (st) => aktiveKonzepteAlle(st, manuell);
 
@@ -75,7 +83,17 @@ async function start() {
   $("#liste").addEventListener("click", listenKlick);
   $("#schalter").addEventListener("click", (e) => { const b = e.target.closest("[data-filter]"); if (b) { ansicht.filter = b.dataset.filter; merken(); liste(); } });
   $("#inhalt").addEventListener("click", inhaltKlick);
-  addEventListener("popstate", () => { if (detail) { detail = null; zeigen(); } });
+  addEventListener("popstate", () => {
+    if (stapel.length) return zurueckVerweis();
+    if (detail) { detail = null; zeigen(); liste(); }
+  });
+  // Verweise überall (Liste, Inhalt, Trainer): vor den anderen Klick-Behandlungen abfangen
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest("a[data-ziel]");
+    if (!a) return;
+    e.preventDefault(); e.stopPropagation();
+    gehe(a.dataset.ziel);
+  }, true);
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", darstellungSetzen);
   try {
     const [a, l, eigene, z, lb] = await Promise.all([db.alle("auswahl"), db.alle("lernstand"), db.alle("eigene"), db.metaLesen("zeiten"), db.metaLesen("letztesBackup")]);
@@ -93,10 +111,13 @@ async function start() {
   try { const m = sessionStorage.getItem("pasito-meldung"); if (m) { sessionStorage.removeItem("pasito-meldung"); melden(m); } } catch (e) { /* egal */ }
 }
 
-function bereichWaehlen(id, ersterAufruf = false) {
+/** Bereich wechseln. ziel (auch null) = diesen Inhalt zeigen; vomVerweis = Herkunftsstapel behalten. */
+function bereichWaehlen(id, ersterAufruf = false, ziel = undefined, vomVerweis = false) {
   ansicht.bereich = BEREICHE.some((b) => b.id === id) ? id : "verben";
   merken();
-  if (!ersterAufruf) detail = training && ansicht.bereich === "training" ? { art: "uebung", id: "uebung" } : null;
+  if (!vomVerweis) stapel = [];
+  if (ziel !== undefined) detail = ziel;
+  else if (!ersterAufruf) detail = training && ansicht.bereich === "training" ? { art: "uebung", id: "uebung" } : null;
   suche = "";
   $("#suche").value = "";
   for (const b of $("#navi").children) b.classList.toggle("an", b.dataset.bereich === ansicht.bereich);
@@ -177,7 +198,7 @@ function konzeptListe(l, training) {
   html += KONZEPTE.map((k) => {
     const s = st[k.id];
     const zeigeBalken = auswahl.size && s.status !== "neu";
-    return `<div class="zeile${detail?.id === k.id ? " aktiv" : ""}" data-konzept="${k.id}" role="button" tabindex="0">
+    return `<div class="zeile${detail?.id === k.id ? " aktiv" : ""}" data-konzept="${k.id}" role="button" tabindex="0">${symbol(k.id)}
       <div class="text"><div class="haupt">${esc(k.name)}</div><div class="neben">${esc(kurzText(k))}</div>
       ${zeigeBalken ? `<div class="balken"><span style="width:${Math.round(s.anteil * 100)}%"></span></div>` : ""}</div>
       ${auswahl.size ? `<span class="stand ${s.status}">${aktiv.has(k.id) && s.status === "neu" ? "jetzt dran" : STAND_TEXT[s.status]}</span>` : ""}</div>`;
@@ -232,7 +253,36 @@ async function verbUmschalten(i) {
 }
 
 // ---------------------------------------------------------------- Inhalt (rechts bzw. darübergeschoben)
+/** Titel eines Inhalts für „‹ Herkunft“. */
+function titelVon(d) {
+  if (!d) return BEREICHE.find((b) => b.id === ansicht.bereich).name;
+  if (d.art === "verb") return d.id;
+  if (d.art === "konzept") return KONZEPT[d.id]?.name ?? "";
+  if (d.art === "thema") return THEMEN.find((t) => t.id === d.id)?.name ?? "";
+  return { uebung: "Übung", ergebnis: "Auswertung" }[d.art] ?? { darstellung: "Darstellung", daten: "Daten & Backup", info: "Über Pasito" }[d.id] ?? "";
+}
+
+/** Einem Verweis folgen: Herkunft merken, Ziel im passenden Bereich öffnen. */
+function gehe(ziel) {
+  const [art, id] = ziel.split(":");
+  const neu = { art: art === "zeit" ? "konzept" : art, id };
+  if (detail?.art === neu.art && detail?.id === neu.id) return;
+  if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+  stapel.push({ bereich: ansicht.bereich, detail, titel: titelVon(detail) });
+  if (stapel.length > 30) stapel.shift();
+  if (schmal()) history.pushState({ detail: true, verweis: true }, "");
+  bereichWaehlen(neu.art === "verb" ? "verben" : "nachschlagen", false, neu, true);
+}
+
+/** Zurück zur Herkunft (Knopf „‹ …“ oder Zurück-Geste). */
+function zurueckVerweis() {
+  const z = stapel.pop();
+  if (!z) return schliessen();
+  bereichWaehlen(z.bereich, false, z.detail, true);
+}
+
 function oeffnen(d) {
+  stapel = [];
   const war = !!detail;
   detail = d;
   if (!war && matchMedia("(max-width: 819.98px)").matches) history.pushState({ detail: true }, "");
@@ -241,6 +291,7 @@ function oeffnen(d) {
 }
 
 function schliessen() {
+  stapel = [];
   if (history.state?.detail) history.back();
   else { detail = null; zeigen(); liste(); }
 }
@@ -254,7 +305,9 @@ function zeigen() {
     if (ansicht.bereich === "einstellungen" && matchMedia("(min-width: 820px)").matches) { detail = { art: "seite", id: "darstellung" }; zeigen(); liste(); }
     return;
   }
-  const kopf = (titel, rechts = "") => `<div class="d-kopf"><button class="rund zurueck nur-schmal" data-aktion="zurueck" aria-label="Zurück">${icon("chevron-left")}</button><h2>${titel}</h2>${rechts}</div>`;
+  // Mit Herkunft: „‹ Herkunft“ über dem Titel (statt des runden Zurück-Knopfs am iPhone)
+  const herkunft = stapel.length ? `<button class="zurueckzeile" data-aktion="zurueck-verweis">${icon("chevron-left")}<span>${esc(stapel.at(-1).titel)}</span></button>` : "";
+  const kopf = (titel, rechts = "") => `${herkunft}<div class="d-kopf${herkunft ? " mit-herkunft" : ""}">${herkunft ? "" : `<button class="rund zurueck nur-schmal" data-aktion="zurueck" aria-label="Zurück">${icon("chevron-left")}</button>`}<h2>${titel}</h2>${rechts}</div>`;
   if (detail.art === "uebung" && training) {
     i.innerHTML = `<div class="rollen"><div class="u-wurzel"></div></div>`;
     training.uebung.anzeigen(i.querySelector(".u-wurzel"));
@@ -300,7 +353,7 @@ function verbLernstand(i) {
   const fehler = eintraege.flatMap((x) => (x.e.verlauf ?? []).filter((v) => !v.ok).map((v) => ({ ...v, k: x.k, p: x.p })))
     .sort((a, b) => b.z - a.z).slice(0, 12);
   const offen = eintraege.filter((x) => x.e.falsch > 0).sort((a, b) => b.e.falsch - a.e.falsch || a.e.fach - b.e.fach).slice(0, 6);
-  const wo = (k, p) => `${esc(KONZEPT[k].name)}${k === "ger" ? "" : ` · ${esc(PERSONEN[p])}`}`;
+  const wo = (k, p) => `${zeitLk(k)}${k === "ger" ? "" : ` · ${esc(PERSONEN[p])}`}`;
   return `<div class="g-abschnitt"><h3>Dein Lernstand</h3>
     <p class="angaben"><span><b>${eintraege.length}</b> Formen geübt</span><span><b>${sicher}</b> sicher</span>
       <span><b>${sum("richtig")}</b>× richtig</span><span><b>${sum("falsch")}</b>× falsch</span>${zuletzt ? `<span>zuletzt ${datum(zuletzt)}</span>` : ""}</p>
@@ -322,13 +375,13 @@ function verbSeite(i, kopf) {
   // Stand je Zeit für dieses Verb (nicht für alle Verben)
   const karte = (k) => {
     const vs = drin ? konzeptStand(abfragen([i], k.id, formVorhanden), lernstand) : null;
-    return `<div class="karte"><h3>${esc(k.name)}${vs && vs.status !== "neu" ? `<span class="stand ${vs.status}">${STAND_TEXT[vs.status]}</span>` : ""}</h3>
+    return `<div class="karte"><h3>${zeitMarke(k.id, zeitLk(k.id))}${vs && vs.status !== "neu" ? `<span class="stand ${vs.status}">${STAND_TEXT[vs.status]}</span>` : ""}</h3>
     <div class="unter">${esc(kurzText(k))}</div>${formTabelle(i, k.id, unreg, drin)}</div>`;
   };
   return `${kopf(esc(i), `<button class="knopf${drin ? "" : " haupt"}" data-umschalten="${esc(i)}">${drin ? "Entfernen" : "Hinzufügen"}</button>`)}
     <div class="d-inhalt">
       <p class="angaben"><span><b>${esc(v.de)}</b></span></p>
-      <p class="angaben"><span>${esc(V.musterText(v))}</span><span>Gerundio <b class="${unreg.has("ger") ? "unr" : ""}">${esc(f.ger)}</b></span>
+      <p class="angaben"><span>${esc(V.musterText(v)).replace(/^wie (\S+)/, (m, x) => `wie ${verbLk(x)}`)}</span><span>Gerundio <b class="${unreg.has("ger") ? "unr" : ""}">${esc(f.ger)}</b></span>
         <span>Participio <b class="${unreg.has("part") ? "unr" : ""}">${esc(f.part)}</b></span>${v.r < 9999 ? `<span>Häufigkeit Nr. ${v.r}</span>` : ""}</p>
       ${drin ? `<div class="knoepfe" style="margin-bottom:16px"><button class="knopf haupt" data-verbueben="${esc(i)}">${esc(i)} gezielt üben</button>
         <span class="grau klein" style="align-self:center">${verbZeiten(st ?? staende()).map((k) => KONZEPT[k].name).join(", ")} · Schwächen zuerst</span></div>` : ""}
@@ -343,13 +396,13 @@ function konzeptSeite(id, kopf) {
   const k = KONZEPT[id];
   const vorbilder = ["hablar", "comer", "vivir"];
   const st = auswahl.size ? staende()[id] : null;
-  return `${kopf(esc(k.name), st && st.status !== "neu" ? `<span class="stand ${st.status}">${STAND_TEXT[st.status]}</span>` : "")}
+  return `${kopf(zeitMarke(id), st && st.status !== "neu" ? `<span class="stand ${st.status}">${STAND_TEXT[st.status]}</span>` : "")}
     <div class="d-inhalt">
       <p class="kurz"><b>${esc(k.de)}</b> · ${esc(k.wozu)} · <i>${esc(k.bsp)}</i></p>
       ${st && st.gesamt ? `<p class="grau klein">Mit deinen Verben: ${st.gesamt} Formen, davon ${st.sicher} sicher (${Math.round(st.anteil * 100)} %), ${st.geuebt} schon geübt.</p>` : ""}
       ${trainingsBox(k, st)}
       ${ansicht.bereich === "training" ? einstufungsBox(k, st) : ""}
-      ${grammatikText(ZEITEN[id], `<div class="karten">${vorbilder.map((i) => `<div class="karte"><h3>${i}</h3><div class="unter">${esc(V.verb(i).de)}</div>${formTabelle(i, id, new Set())}</div>`).join("")}</div>`)}
+      ${grammatikText(ZEITEN[id], `<div class="karten">${vorbilder.map((i) => `<div class="karte"><h3>${verbLk(i)}</h3><div class="unter">${esc(V.verb(i).de)}</div>${formTabelle(i, id, new Set())}</div>`).join("")}</div>`, `zeit:${id}`)}
       ${ansicht.bereich !== "training" ? einstufungsBox(k, st) : ""}
     </div>`;
 }
@@ -378,12 +431,28 @@ function einstufungsBox(k, st) {
     in den nächsten Tagen nur noch zur Bestätigung.</p><div class="knoepfe"><button class="knopf haupt" data-einstufung="${k.id}">Einstufung starten</button></div></div>`;
 }
 
+/** Namen von Zeiten und Themen, wie sie in Texten vorkommen („Indefinido“, „Subjuntivo presente“) → Verweisziel. */
+const NAMEN = new Map([
+  ...KONZEPTE.flatMap((k) => [[k.name.toLowerCase(), `zeit:${k.id}`], [k.name.replace(/^Pretérito /, "").toLowerCase(), `zeit:${k.id}`]]),
+  ...THEMEN.map((t) => [t.name.toLowerCase(), `thema:${t.id}`]),
+]);
+/**
+ * Verlinkt in Grammatiktexten (eigene Inhalte): kursive Wörter, die ein Verb oder eine Zeit sind (<i>ser</i>, <i>Imperativo negativo</i>),
+ * und Verben in Klammern („haz (hacer)“). Nicht die eigene Seite.
+ */
+function verlinken(html, selbst = "") {
+  const ziel = (w) => (V.verb(w) && !w.includes(" ") ? `verb:${w}` : NAMEN.get(w.toLowerCase()));
+  return html
+    .replace(/<i>([^<]{2,40})<\/i>/g, (m, w) => { const z = ziel(w); return z && z !== selbst ? `<i>${verweis(z, w)}</i>` : m; })
+    .replace(/\(([a-zñáéíóú]{2,20})\)/g, (m, w) => (V.verb(w) && `verb:${w}` !== selbst ? `(${verweis(`verb:${w}`, w)})` : m));
+}
+
 /** Grammatiktext einer Zeit (grammatik.js, eigene Inhalte mit einfacher Auszeichnung). `tabellen` = Vorbilder unter „Bildung“. */
-function grammatikText(g, tabellen) {
+function grammatikText(g, tabellen, selbst = "") {
   if (!g) return tabellen;
-  const liste = (l) => `<ul class="g-liste">${l.map((x) => `<li>${x}</li>`).join("")}</ul>`;
+  const liste = (l) => `<ul class="g-liste">${l.map((x) => `<li>${verlinken(x, selbst)}</li>`).join("")}</ul>`;
   return `<div class="g-abschnitt"><h3>Wann?</h3>${liste(g.verwendung)}</div>
-    <div class="g-abschnitt"><h3>Bildung</h3><p>${g.bildung}</p>${tabellen}</div>
+    <div class="g-abschnitt"><h3>Bildung</h3><p>${verlinken(g.bildung, selbst)}</p>${tabellen}</div>
     ${g.achtung?.length ? `<div class="g-abschnitt"><h3>Achtung</h3>${liste(g.achtung)}</div>` : ""}
     ${g.signal ? `<div class="g-abschnitt"><h3>Signalwörter</h3><p class="g-signal">${g.signal}</p></div>` : ""}
     ${beispielTabelle(g.beispiele)}`;
@@ -396,7 +465,7 @@ function themaSeite(id, kopf) {
   const t = THEMEN.find((x) => x.id === id);
   if (!t) return kopf("Nicht gefunden");
   return `${kopf(esc(t.name))}<div class="d-inhalt"><p class="kurz"><b>${esc(t.de)}</b> · ${esc(t.wozu)} · <i>${esc(t.bsp)}</i></p>
-    ${t.abschnitte.map(([titel, text]) => `<div class="g-abschnitt"><h3>${titel}</h3><p>${text}</p></div>`).join("")}
+    ${t.abschnitte.map(([titel, text]) => `<div class="g-abschnitt"><h3>${titel}</h3><p>${verlinken(text, `thema:${t.id}`)}</p></div>`).join("")}
     ${beispielTabelle(t.beispiele)}</div>`;
 }
 
@@ -444,6 +513,7 @@ function einstellungsSeite(id, kopf) {
 function inhaltKlick(e) {
   const t = e.target;
   if (t.closest('[data-aktion="zurueck"]')) return schliessen();
+  if (t.closest('[data-aktion="zurueck-verweis"]')) return history.state?.verweis ? history.back() : zurueckVerweis();
   if (t.closest('[data-aktion="nochmal"]')) return uebungStarten(false, ergebnis?.verb ?? null);
   const vu = t.closest("[data-verbueben]");
   if (vu) return uebungStarten(false, vu.dataset.verbueben);
@@ -551,8 +621,8 @@ async function uebungEnde(erg) {
   ergebnis = {
     ...erg, einstufung, verb,
     aenderungen: KONZEPTE.filter((k) => vorher.st[k.id].status !== st[k.id].status && st[k.id].status !== "neu")
-      .map((k) => ({ name: k.name, von: vorher.st[k.id].status, nach: st[k.id].status })),
-    neueZeiten: aktiv.filter((k) => !vorher.aktiv.includes(k)).map((k) => KONZEPT[k].name),
+      .map((k) => ({ id: k.id, name: k.name, von: vorher.st[k.id].status, nach: st[k.id].status })),
+    neueZeiten: aktiv.filter((k) => !vorher.aktiv.includes(k)),
   };
   if (!erg.beantwortet) { ergebnis = null; detail = null; zeigen(); liste(); return; }
   detail = { art: "ergebnis", id: "ergebnis" };
@@ -565,7 +635,7 @@ function ergebnisSeite(kopf) {
   const fehler = [...new Map(e.fehler.map((f) => [f.s, f])).values()];
   const zeile = (f) => {
     const [i, k, p] = f.s.split("|");
-    return `<tr><td>${esc(i)} · ${esc(KONZEPT[k].name)}${k === "ger" ? "" : ` · ${esc(PERSONEN[p])}`}</td><td><b>${esc(f.richtig)}</b></td></tr>`;
+    return `<tr><td>${verbLk(i)} · ${zeitLk(k)}${k === "ger" ? "" : ` · ${esc(PERSONEN[p])}`}</td><td><b>${esc(f.richtig)}</b></td></tr>`;
   };
   const { faellig, neu } = heute();
   const es = e.einstufung;
@@ -577,8 +647,8 @@ function ergebnisSeite(kopf) {
   return `${kopf(es ? "Einstufung" : "Geschafft")}<div class="d-inhalt">
     <div class="u-ergebnis"><div class="u-quote">${e.richtig}<span>/${e.beantwortet}</span></div><div class="grau">${es ? "richtig getippt" : "beim ersten Versuch richtig"} (${quote} %)</div></div>
     ${einstufungText}
-    ${e.neueZeiten.length ? `<div class="hinweisbox"><p><b>Neu im Training: ${esc(e.neueZeiten.join(", "))}.</b> Die bisherigen Zeiten sitzen gut genug.</p></div>` : ""}
-    ${e.aenderungen.length ? `<div class="gruppe"><h3>Dein Stand</h3>${e.aenderungen.map((a) => `<p>${esc(a.name)}: <span class="stand ${a.von}">${STAND_TEXT[a.von]}</span> → <span class="stand ${a.nach}">${STAND_TEXT[a.nach]}</span></p>`).join("")}</div>` : ""}
+    ${e.neueZeiten.length ? `<div class="hinweisbox"><p><b>Neu im Training: ${e.neueZeiten.map((k) => zeitLk(k)).join(", ")}.</b> Die bisherigen Zeiten sitzen gut genug.</p></div>` : ""}
+    ${e.aenderungen.length ? `<div class="gruppe"><h3>Dein Stand</h3>${e.aenderungen.map((a) => `<p>${zeitMarke(a.id, zeitLk(a.id))}: <span class="stand ${a.von}">${STAND_TEXT[a.von]}</span> → <span class="stand ${a.nach}">${STAND_TEXT[a.nach]}</span></p>`).join("")}</div>` : ""}
     ${fehler.length ? `<div class="gruppe"><h3>Zum Merken</h3><table class="formen">${fehler.map(zeile).join("")}</table></div>` : ""}
     <div class="knoepfe">${e.verb ? `<button class="knopf haupt" data-aktion="nochmal">${esc(e.verb)} noch einmal</button>`
       : faellig || neu ? `<button class="knopf haupt" data-aktion="nochmal">Noch eine Übung</button>` : ""}

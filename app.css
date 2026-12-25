@@ -5,6 +5,7 @@
   --flaeche: #ffffff; --flaeche2: #f7f2ee; --flaeche3: #eee4dc; --text: #2a1d17; --grau: #74645b; --linie: rgba(42, 29, 23, 0.1);
   --akzent: #b8502b; --auf-akzent: #ffffff; --zart: #f8e4da; --auf-zart: #8c3819;
   --neu: #9a8d85; --lerne: #d0901a; --lerne-zart: #fbefd6; --kann: #2f8a4a; --kann-zart: #e1f1e5; --wackelt: #c23b2e; --wackelt-zart: #fbe6e3;
+  --f-gegenwart: #0f7a8a; --f-vergangen: #4f63b0; --f-zukunft: #8a56b0; --f-subj: #b5466b; --f-imp: #3b8a4c;
   --glas: rgba(255, 255, 255, 0.9); --schatten: 0 1px 3px rgba(60, 30, 15, 0.1), 0 10px 34px rgba(60, 30, 15, 0.14);
   --oben: env(safe-area-inset-top, 0px); --unten: env(safe-area-inset-bottom, 0px);
   --rund: ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif;
@@ -15,6 +16,7 @@
   --flaeche: #211a16; --flaeche2: #17120f; --flaeche3: #2f2620; --text: #f2e9e3; --grau: #b2a299; --linie: rgba(242, 233, 227, 0.11);
   --akzent: #ec8a62; --auf-akzent: #2a1309; --zart: #45291d; --auf-zart: #f6b89c;
   --neu: #8f837c; --lerne: #f0b54a; --lerne-zart: #3a2b12; --kann: #6cc884; --kann-zart: #173322; --wackelt: #ff8a7c; --wackelt-zart: #3b1c18;
+  --f-gegenwart: #4cb5c6; --f-vergangen: #8b9ae0; --f-zukunft: #c094dd; --f-subj: #e88aa8; --f-imp: #6cbf7c;
   --glas: rgba(33, 26, 22, 0.92); --schatten: 0 1px 3px rgba(0, 0, 0, 0.5), 0 12px 36px rgba(0, 0, 0, 0.5);
   color-scheme: dark;
 }
@@ -136,6 +138,22 @@ details.weitere summary { cursor: pointer; font-weight: 600; padding: 8px 0; col
 details.weitere .karten { margin-top: 6px; }
 .legende { font-size: 12px; color: var(--grau); margin: 12px 0 0; }
 
+/* ---------------------------------------------------------------- Kennzeichen und Verweise */
+.sym { width: 30px; height: 18px; flex: none; display: inline-block; vertical-align: middle; color: var(--text); }
+.zeile > .sym { margin-right: 2px; }
+.zeitmarke { display: inline-flex; align-items: center; gap: 6px; color: var(--fam); }
+.zeitmarke .lk { color: inherit; }
+.karte h3 .zeitmarke { font-weight: 700; }
+.d-kopf h2 .zeitmarke .sym { width: 38px; height: 22px; }
+/* Verweis: dezent – Text bleibt in seiner Farbe, fein gepunktet unterstrichen */
+a.lk { color: inherit; text-decoration: underline dotted color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 3px; text-decoration-thickness: 1.5px; }
+@media (hover: hover) { a.lk:hover { text-decoration-style: solid; } }
+.zurueckzeile { display: flex; align-items: center; gap: 2px; border: 0; background: none; color: var(--akzent); font-weight: 600; font-size: 14px;
+  padding: 12px 10px 0 8px; }
+.zurueckzeile .i { width: 18px; height: 18px; }
+@media (max-width: 819.98px) { .zurueckzeile { padding-top: calc(12px + var(--oben)); } .d-kopf.mit-herkunft { padding-top: 4px !important; } }
+.d-kopf.mit-herkunft { border-top: 0; padding-top: 4px; }
+
 /* ---------------------------------------------------------------- Lernstand je Verb */
 .punkte { display: inline-flex; gap: 3px; vertical-align: middle; }
 .punkte i { width: 7px; height: 7px; border-radius: 50%; background: var(--flaeche3); }
@@ -179,7 +197,8 @@ p.kurz i { color: var(--akzent); }
 .u-fortschritt { flex: 1; height: 8px; border-radius: 4px; background: var(--flaeche3); overflow: hidden; }
 .u-fortschritt > span { display: block; height: 100%; background: var(--akzent); border-radius: 4px; transition: width 0.3s; }
 .u-karte { display: flex; flex-direction: column; align-items: center; text-align: center; padding-top: 4vh; }
-.u-zeit { font-size: 13px; font-weight: 700; color: var(--akzent); letter-spacing: 0.04em; text-transform: uppercase; }
+.u-zeit { font-size: 13px; font-weight: 700; color: var(--fam, var(--akzent)); letter-spacing: 0.04em; text-transform: uppercase;
+  display: inline-flex; align-items: center; gap: 8px; }
 .u-zeitde { font-size: 13px; color: var(--grau); margin-top: 2px; }
 .u-verb { font: 700 34px/1.15 var(--rund); margin-top: 16px; }
 .u-bedeutung { color: var(--grau); font-size: 15px; }

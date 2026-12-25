@@ -6,12 +6,13 @@
  * Einstufung (`einstufung: true`): immer ganz tippen, nichts wird je Antwort gespeichert, keine Wiederholung – app.js wertet
  * am Ende mit lernen.einstufen aus.
  */
-import { icon } from "./icons.js?v=10";
-import * as V from "./verben.js?v=10";
-import { KONZEPT, PERSONEN, kurzText } from "./konzepte.js?v=10";
-import { abfrageArt, auswahl, teilen, pruefen, beantworten, zusaetzlich } from "./lernen.js?v=10";
-import { regelEndung } from "./konjugation.js?v=10";
-import { beispiel } from "./beispiele.js?v=10";
+import { icon } from "./icons.js?v=11";
+import * as V from "./verben.js?v=11";
+import { KONZEPT, PERSONEN, kurzText } from "./konzepte.js?v=11";
+import { abfrageArt, auswahl, teilen, pruefen, beantworten, zusaetzlich } from "./lernen.js?v=11";
+import { regelEndung } from "./konjugation.js?v=11";
+import { beispiel } from "./beispiele.js?v=11";
+import { symbol, farbe, verweis } from "./zeichen.js?v=11";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const AKZENTE = ["á", "é", "í", "ó", "ú", "ñ", "ü"];
@@ -92,7 +93,8 @@ export class Uebung {
     this.wurzel = wurzel;
     wurzel.onclick = (e) => this.klick(e);
     wurzel.onmousedown = (e) => { if (e.target.closest("[data-akzent]")) e.preventDefault(); }; // Fokus im Feld lassen
-    if (!this.aktuell) this.naechste();
+    // Zurück von einem Verweis: Abfrage schon beantwortet → weiter zur nächsten (sonst bliebe sie gesperrt stehen)
+    if (!this.aktuell || this.aktuell.antwort) this.naechste();
     else this.zeichnen();
   }
 
@@ -139,7 +141,7 @@ export class Uebung {
         <div class="u-fortschritt"><span style="width:${Math.round((fertig / gesamt) * 100)}%"></span></div>
         <span class="grau klein">${fertig + 1} / ${gesamt}</span></div>
       <div class="u-karte" data-s="${esc(a.s)}">
-        <div class="u-zeit">${this.o.einstufung ? "Einstufung · " : ""}${esc(k.name)}</div>
+        <div class="u-zeit" style="--fam:${farbe(a.k)}">${symbol(a.k)}<span class="u-zeitname">${this.o.einstufung ? "Einstufung · " : ""}${esc(k.name)}</span></div>
         <div class="u-zeitde">${esc(kurzText(k))}</div>
         <div class="u-verb">${esc(a.i)}</div>
         <div class="u-bedeutung">${esc(kurz(v.de))}</div>
@@ -209,6 +211,11 @@ export class Uebung {
       if (b.dataset.wahl === a.richtig) b.classList.add("richtig");
       else if (b === knopf) b.classList.add("falsch");
     });
+    // Nach der Antwort: Zeit und Verb als Verweis (vorher nicht – sonst ließe sich die Lösung nachschlagen)
+    const zn = this.wurzel.querySelector(".u-zeitname");
+    if (zn && !this.o.einstufung) zn.innerHTML = verweis(`zeit:${a.k}`, esc(KONZEPT[a.k].name));
+    const vb = this.wurzel.querySelector(".u-verb");
+    if (vb) vb.innerHTML = verweis(`verb:${a.i}`, esc(a.i));
     // Lücke füllen: bei der Auswahl mit der richtigen Form, beim Tippen bleibt die Eingabe (grün/rot)
     const l = this.wurzel.querySelector(".u-luecke");
     if (l) { l.textContent = a.richtig; l.classList.add(erg.richtig ? "richtig" : "falsch"); }
