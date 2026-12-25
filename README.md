@@ -114,7 +114,7 @@ geht sie zu (Lösung sichtbar), „Weiter“ öffnet sie wieder. Felder bekommen
   hohler Ring = hypothetisch, gestrichelt = Subjuntivo, ! = Imperativ). Im Trainer vor dem Zeitnamen, in Listen, auf Verb- und Zeitseiten.
 - **Verweise** (`<a class="lk" data-ziel="verb:tener|zeit:indef|thema:reflexiv">`, dezent gepunktet unterstrichen): auf der Verbseite,
   in Grammatiktexten (automatisch: kursive Verben/Zeitnamen und Verben in Klammern, `verlinken` in app.js), in der Auswertung, im Trainer
-  nach der Antwort. Folgen merkt die Herkunft (`stapel`), oben steht „‹ Herkunft“; am iPhone auch per Zurück-Geste (history).
+  von Anfang an (Zurück führt zur selben, offenen Frage; in der Einstufung erst nach der Antwort). Folgen merkt die Herkunft (`stapel`), oben steht „‹ Herkunft“; am iPhone auch per Zurück-Geste (history).
 
 ## Sicherung und Zeiten von Hand
 

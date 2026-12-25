@@ -3,17 +3,17 @@
  * Links (Mac) bzw. zuerst (iPhone) die Liste, rechts bzw. darübergeschoben der Inhalt. Zustand der Ansicht in localStorage
  * („pasito-ansicht“), Daten in IndexedDB (speicher.js).
  */
-import { icon } from "./icons.js?v=12";
-import * as db from "./speicher.js?v=12";
-import * as V from "./verben.js?v=12";
-import { KONZEPTE, KONZEPT, PERSONEN, kurzText } from "./konzepte.js?v=12";
-import { abfragen, konzeptStand, aktiveKonzepte as aktiveKonzepteAlle, vorschlaege, FRISCH_VERBEN, uebung, mischen, schluessel, verbUebung, einstufungsFragen, einstufen, EINSTUFUNG_FRAGEN, EINSTUFUNG_GRENZE } from "./lernen.js?v=12";
-import { Uebung } from "./trainer.js?v=12";
-import { ZEITEN, THEMEN } from "./grammatik.js?v=12";
-import * as B from "./backup.js?v=12";
-import { symbol, farbe, verweis } from "./zeichen.js?v=12";
+import { icon } from "./icons.js?v=13";
+import * as db from "./speicher.js?v=13";
+import * as V from "./verben.js?v=13";
+import { KONZEPTE, KONZEPT, PERSONEN, kurzText } from "./konzepte.js?v=13";
+import { abfragen, konzeptStand, aktiveKonzepte as aktiveKonzepteAlle, vorschlaege, FRISCH_VERBEN, uebung, mischen, schluessel, verbUebung, einstufungsFragen, einstufen, EINSTUFUNG_FRAGEN, EINSTUFUNG_GRENZE } from "./lernen.js?v=13";
+import { Uebung } from "./trainer.js?v=13";
+import { ZEITEN, THEMEN } from "./grammatik.js?v=13";
+import * as B from "./backup.js?v=13";
+import { symbol, farbe, verweis } from "./zeichen.js?v=13";
 
-const VERSION = "0.10.0";
+const VERSION = "0.10.1";
 
 // ---------------------------------------------------------------- Fehler festhalten (Einstellungen → Daten & Backup → Diagnose)
 const FEHLER = "pasito-fehler";
