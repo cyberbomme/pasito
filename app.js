@@ -3,15 +3,16 @@
  * Links (Mac) bzw. zuerst (iPhone) die Liste, rechts bzw. darübergeschoben der Inhalt. Zustand der Ansicht in localStorage
  * („pasito-ansicht“), Daten in IndexedDB (speicher.js).
  */
-import { icon } from "./icons.js?v=8";
-import * as db from "./speicher.js?v=8";
-import * as V from "./verben.js?v=8";
-import { KONZEPTE, KONZEPT, PERSONEN } from "./konzepte.js?v=8";
-import { abfragen, konzeptStand, aktiveKonzepte, uebung, mischen, schluessel, verbUebung, einstufungsFragen, einstufen, EINSTUFUNG_FRAGEN, EINSTUFUNG_GRENZE } from "./lernen.js?v=8";
-import { Uebung } from "./trainer.js?v=8";
-import { ZEITEN, THEMEN } from "./grammatik.js?v=8";
+import { icon } from "./icons.js?v=9";
+import * as db from "./speicher.js?v=9";
+import * as V from "./verben.js?v=9";
+import { KONZEPTE, KONZEPT, PERSONEN } from "./konzepte.js?v=9";
+import { abfragen, konzeptStand, aktiveKonzepte as aktiveKonzepteAlle, uebung, mischen, schluessel, verbUebung, einstufungsFragen, einstufen, EINSTUFUNG_FRAGEN, EINSTUFUNG_GRENZE } from "./lernen.js?v=9";
+import { Uebung } from "./trainer.js?v=9";
+import { ZEITEN, THEMEN } from "./grammatik.js?v=9";
+import * as B from "./backup.js?v=9";
 
-const VERSION = "0.7.0";
+const VERSION = "0.8.0";
 
 // ---------------------------------------------------------------- Fehler festhalten (Einstellungen → Daten & Backup → Diagnose)
 const FEHLER = "pasito-fehler";
@@ -48,6 +49,11 @@ let detail = null;         // { art: "verb"|"konzept"|…, id }
 let suche = "";
 let training = null;       // laufende Übung { uebung: Uebung, vorher: { staende, aktiv } }
 let ergebnis = null;       // Auswertung der letzten Übung
+let manuell = [];          // von Hand zum Training hinzugefügte Zeiten (meta „zeiten“)
+let letztesBackup = 0;     // Zeitpunkt der letzten Sicherung (meta „letztesBackup“)
+let einspielen = null;     // gelesene Sicherung, die auf „Zusammenführen“/„Ersetzen“ wartet
+/** Aktive Zeiten: automatisch (lernen.js) plus die von Hand hinzugefügten. */
+const aktiveKonzepte = (st) => aktiveKonzepteAlle(st, manuell);
 
 const meineVerben = () => V.alleVerben().filter((v) => auswahl.has(v.i)).map((v) => v.i);
 function formVorhanden(i, konzept, p) {
@@ -72,7 +78,9 @@ async function start() {
   addEventListener("popstate", () => { if (detail) { detail = null; zeigen(); } });
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", darstellungSetzen);
   try {
-    const [a, l, eigene] = await Promise.all([db.alle("auswahl"), db.alle("lernstand"), db.alle("eigene")]);
+    const [a, l, eigene, z, lb] = await Promise.all([db.alle("auswahl"), db.alle("lernstand"), db.alle("eigene"), db.metaLesen("zeiten"), db.metaLesen("letztesBackup")]);
+    manuell = Array.isArray(z) ? z : [];
+    letztesBackup = lb || 0;
     auswahl = new Map(a.map((x) => [x.i, x]));
     lernstand = Object.fromEntries(l.map((x) => [x.id, x]));
     await V.laden(eigene);
@@ -82,6 +90,7 @@ async function start() {
   }
   bereichWaehlen(ansicht.bereich, true);
   if ("serviceWorker" in navigator) updatesEinrichten();
+  try { const m = sessionStorage.getItem("pasito-meldung"); if (m) { sessionStorage.removeItem("pasito-meldung"); melden(m); } } catch (e) { /* egal */ }
 }
 
 function bereichWaehlen(id, ersterAufruf = false) {
@@ -161,7 +170,9 @@ function konzeptListe(l, training) {
       "Wähle zuerst Verben aus (Bereich Verben), dann geht es los."}</p>
       <div class="knoepfe">${faellig || neu ? `<button class="knopf haupt" data-aktion="ueben" ${auswahl.size ? "" : "disabled"}>Übung starten</button>`
         : `<button class="knopf haupt" data-aktion="trotzdem" ${Object.keys(lernstand).length ? "" : "disabled"}>Trotzdem üben</button>`}</div>
-      <p class="klein" style="margin:10px 0 0">Neue Zeiten kommen von selbst dazu, sobald die bisherigen sitzen.${auswahl.size ?
+      ${Object.keys(lernstand).length >= 30 && Date.now() - letztesBackup > 14 * 864e5 ? `<p class="klein" style="margin:10px 0 0">💾 ${letztesBackup ?
+        `Letzte Sicherung vor ${Math.floor((Date.now() - letztesBackup) / 864e5)} Tagen.` : "Noch keine Sicherung."} <a href="#" data-zur-sicherung>Jetzt sichern</a></p>` : ""}
+      <p class="klein" style="margin:10px 0 0">Neue Zeiten kommen von selbst dazu, sobald die bisherigen sitzen – oder du nimmst eine Zeit unten selbst dazu.${auswahl.size ?
         " Kannst du eine Zeit schon? Tippe sie unten an und mach die Einstufung." : ""}</p></div>
       <div class="abschnitt">Dein Stand</div>`;
   } else html += `<div class="abschnitt">Zeiten und Formen</div>`;
@@ -190,6 +201,7 @@ async function listenKlick(e) {
   const t = e.target;
   const umschalten = t.closest("[data-umschalten]");
   if (umschalten) return verbUmschalten(umschalten.dataset.umschalten);
+  if (t.closest("[data-zur-sicherung]")) { e.preventDefault(); bereichWaehlen("einstellungen"); return oeffnen({ art: "seite", id: "daten" }); }
   const filter = t.closest("[data-filter]");
   if (filter) { ansicht.filter = filter.dataset.filter; merken(); return liste(); }
   const aktion = t.closest("[data-aktion]")?.dataset.aktion;
@@ -338,10 +350,28 @@ function konzeptSeite(id, kopf) {
     <div class="d-inhalt">
       <p><b>${esc(k.de)}</b></p>
       ${st && st.gesamt ? `<p class="grau klein">Mit deinen Verben: ${st.gesamt} Formen, davon ${st.sicher} sicher (${Math.round(st.anteil * 100)} %), ${st.geuebt} schon geübt.</p>` : ""}
+      ${trainingsBox(k, st)}
       ${ansicht.bereich === "training" ? einstufungsBox(k, st) : ""}
       ${grammatikText(ZEITEN[id], `<div class="karten">${vorbilder.map((i) => `<div class="karte"><h3>${i}</h3><div class="unter">${esc(V.verb(i).de)}</div>${formTabelle(i, id, new Set())}</div>`).join("")}</div>`)}
       ${ansicht.bereich !== "training" ? einstufungsBox(k, st) : ""}
     </div>`;
+}
+
+/** Im Training? Von Hand hinzufügen bzw. (solange noch nichts geübt ist) wieder herausnehmen. */
+function trainingsBox(k, st) {
+  if (!auswahl.size) return "";
+  const aktiv = aktiveKonzepte(staende()).includes(k.id), vonHand = manuell.includes(k.id);
+  if (aktiv && !(vonHand && st?.status === "neu")) return `<p class="grau klein">✓ Im Training${vonHand ? " (von dir hinzugefügt)" : ""}.</p>`;
+  if (vonHand) return `<p class="grau klein">✓ Von dir zum Training hinzugefügt – noch nicht geübt.
+    <button class="knopf" data-zeit-weg="${k.id}" style="margin-left:6px">Wieder herausnehmen</button></p>`;
+  return `<div class="knoepfe" style="margin-bottom:14px"><button class="knopf haupt" data-zeit-dazu="${k.id}">Zum Training hinzufügen</button>
+    <span class="grau klein" style="align-self:center">Kommt sonst automatisch, sobald die bisherigen Zeiten sitzen.</span></div>`;
+}
+
+async function zeitenSetzen(neu) {
+  manuell = neu;
+  try { await db.metaSchreiben("zeiten", manuell); } catch (f) { fehlerMerken(f.message); melden(`Nicht gespeichert: ${f.message}`); }
+  liste(); zeigen();
 }
 
 function einstufungsBox(k, st) {
@@ -388,7 +418,14 @@ function einstellungsSeite(id, kopf) {
     return `${kopf("Daten & Backup")}<div class="d-inhalt">
       <p>Deine Verben und dein Lernstand liegen nur in diesem Browser auf diesem Gerät. Es gibt kein Konto und keinen Server.</p>
       <p class="grau">${auswahl.size} Verben ausgewählt, ${Object.keys(lernstand).length} Formen geübt.</p>
-      <p class="grau">Backup (Datei sichern und auf einem anderen Gerät einspielen) folgt.</p>
+      <div class="gruppe"><h3>Sicherung</h3>
+        <p class="grau klein">${letztesBackup ? `Letzte Sicherung: ${new Date(letztesBackup).toLocaleDateString("de-DE")}` : "Noch keine Sicherung."}
+          Die Datei enthält deine Verben, den Lernstand mit Fehlerhistorie, deine Zeiten und Einstellungen. Damit kannst du auf ein anderes
+          Gerät umziehen oder nach dem Löschen der Browserdaten weitermachen.</p>
+        <div class="knoepfe"><button class="knopf haupt" data-backup="speichern">Sicherung speichern</button>
+          <button class="knopf" data-backup="waehlen">Sicherung einspielen</button></div>
+        ${einspielen ? einspielenBox() : ""}
+      </div>
       <details class="weitere"${fehlerListe().length ? " open" : ""}><summary>Diagnose</summary>
         <p class="grau klein">Pasito ${VERSION} · Offline-Dienst ${navigator.serviceWorker?.controller ? "aktiv" : "nicht aktiv"} ·
           ${matchMedia("(display-mode: standalone)").matches || navigator.standalone ? "als App installiert" : "im Browser"}</p>
@@ -414,6 +451,11 @@ function inhaltKlick(e) {
   const vu = t.closest("[data-verbueben]");
   if (vu) return uebungStarten(false, vu.dataset.verbueben);
   if (t.closest('[data-aktion="fehlerLeeren"]')) { try { localStorage.removeItem(FEHLER); } catch (f) { /* egal */ } return zeigen(); }
+  const dazu = t.closest("[data-zeit-dazu]"), weg = t.closest("[data-zeit-weg]");
+  if (dazu) { melden(`${KONZEPT[dazu.dataset.zeitDazu].name} ist jetzt im Training.`); return zeitenSetzen([...new Set([...manuell, dazu.dataset.zeitDazu])]); }
+  if (weg) return zeitenSetzen(manuell.filter((x) => x !== weg.dataset.zeitWeg));
+  const aktionB = t.closest("[data-backup]")?.dataset.backup;
+  if (aktionB) return backupAktion(aktionB);
   const einst = t.closest("[data-einstufung]");
   if (einst) return einstufungStarten(einst.dataset.einstufung);
   const u = t.closest("[data-umschalten]");
@@ -544,6 +586,71 @@ function ergebnisSeite(kopf) {
     <div class="knoepfe">${e.verb ? `<button class="knopf haupt" data-aktion="nochmal">${esc(e.verb)} noch einmal</button>`
       : faellig || neu ? `<button class="knopf haupt" data-aktion="nochmal">Noch eine Übung</button>` : ""}
       <button class="knopf" data-aktion="zurueck">Fertig</button></div></div>`;
+}
+
+// ---------------------------------------------------------------- Sicherung (backup.js)
+async function sicherungsDaten() {
+  const [a, e, l] = await Promise.all([db.alle("auswahl"), db.alle("eigene"), db.alle("lernstand")]);
+  return { auswahl: a, eigene: e, lernstand: l, zeiten: manuell, einstellungen: { darstellung: ansicht.darstellung, akzente: ansicht.akzente } };
+}
+
+async function backupAktion(was) {
+  if (was === "speichern") {
+    try {
+      const inhalt = JSON.stringify(B.erstellen(await sicherungsDaten(), VERSION));
+      const datei = new File([inhalt], B.dateiname(), { type: "application/json" });
+      // iPhone: Teilen-Menü („In Dateien sichern“, AirDrop …); sonst Download
+      if (navigator.canShare?.({ files: [datei] })) {
+        try { await navigator.share({ files: [datei], title: "Pasito-Sicherung" }); } catch (f) { if (f.name === "AbortError") return; throw f; }
+      } else {
+        const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(datei), download: datei.name });
+        document.body.append(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+      }
+      letztesBackup = Date.now();
+      await db.metaSchreiben("letztesBackup", letztesBackup);
+      melden("Sicherung gespeichert");
+      zeigen(); liste();
+    } catch (f) { fehlerMerken(f.message); melden(`Sicherung fehlgeschlagen: ${f.message}`); }
+    return;
+  }
+  if (was === "waehlen") {
+    const ein = Object.assign(document.createElement("input"), { type: "file", accept: ".json,application/json" });
+    ein.onchange = async () => {
+      const f = ein.files?.[0];
+      if (!f) return;
+      try { einspielen = B.lesen(await f.text()); } catch (e) { einspielen = null; melden(e.message); return; }
+      zeigen();
+    };
+    ein.click();
+    return;
+  }
+  if (was === "abbrechen") { einspielen = null; return zeigen(); }
+  if (was === "zusammen" || was === "ersetzen") {
+    if (!einspielen) return;
+    if (was === "ersetzen" && !confirm("Alle Verben und der ganze Lernstand auf diesem Gerät werden durch die Sicherung ersetzt. Fortfahren?")) return;
+    try {
+      const hier = await sicherungsDaten();
+      const neu = was === "zusammen" ? B.zusammenfuehren(hier, einspielen) : einspielen;
+      await db.allesErsetzen({ auswahl: neu.auswahl, eigene: neu.eigene, lernstand: neu.lernstand, meta: { zeiten: neu.zeiten } });
+      if (was === "ersetzen") {
+        for (const k of ["darstellung", "akzente"]) if (typeof neu.einstellungen[k] === "string") ansicht[k] = neu.einstellungen[k];
+        merken();
+      }
+      try { sessionStorage.setItem("pasito-meldung", `Sicherung eingespielt: ${neu.auswahl.length} Verben, ${neu.lernstand.length} geübte Formen`); } catch (e) { /* egal */ }
+      location.reload(); // alles frisch aus der Datenbank
+    } catch (f) { fehlerMerken(f.message); melden(`Einspielen fehlgeschlagen: ${f.message}`); }
+  }
+}
+
+function einspielenBox() {
+  const e = einspielen;
+  const wann = e.erstellt ? new Date(e.erstellt).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" }) : "unbekannt";
+  return `<div class="hinweisbox" style="margin-top:14px"><p><b>Sicherung vom ${esc(wann)}</b>${e.version ? ` (Pasito ${esc(e.version)})` : ""}:
+    ${e.auswahl.length} Verben, ${e.lernstand.length} geübte Formen${e.zeiten.length ? `, ${e.zeiten.length} ${e.zeiten.length === 1 ? "Zeit" : "Zeiten"} von Hand` : ""}.</p>
+    <p><b>Zusammenführen</b>: Verben werden vereint, je Form gilt der neuere Stand – gut für zwei Geräte. <b>Ersetzen</b>: alles hier wird überschrieben.</p>
+    <div class="knoepfe"><button class="knopf haupt" data-backup="zusammen">Zusammenführen</button>
+      <button class="knopf" data-backup="ersetzen">Ersetzen</button><button class="knopf" data-backup="abbrechen">Abbrechen</button></div></div>`;
 }
 
 // ---------------------------------------------------------------- Meldung, Updates

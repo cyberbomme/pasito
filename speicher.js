@@ -51,7 +51,7 @@ async function mit(name, modus, fn, zweiterVersuch = false) {
     db = null;
     return mit(name, modus, fn, true);
   }
-  const anfrage = fn(t.objectStore(name));
+  const anfrage = fn(Array.isArray(name) ? t : t.objectStore(name));
   return mitZeit(new Promise((ok, f) => {
     t.oncomplete = () => ok(anfrage?.result);
     t.onerror = () => f(t.error);
@@ -65,6 +65,19 @@ export const schreiben = (name, wert) => mit(name, "readwrite", (s) => s.put(wer
 export const loeschen = (name, schluessel) => mit(name, "readwrite", (s) => s.delete(schluessel));
 export const metaLesen = (k) => mit("meta", "readonly", (s) => s.get(k));
 export const metaSchreiben = (k, v) => mit("meta", "readwrite", (s) => s.put(v, k));
+
+/**
+ * Sicherung einspielen: die genannten Bereiche leeren und neu füllen – alles in einer Transaktion (bricht etwas ab, bleibt alles,
+ * wie es war). daten = { auswahl: [...], eigene: [...], lernstand: [...], meta: { schluessel: wert } }
+ */
+export const allesErsetzen = (daten) => mit(Object.keys(daten), "readwrite", (t) => {
+  for (const [name, werte] of Object.entries(daten)) {
+    const s = t.objectStore(name);
+    if (name === "meta") { for (const [k, v] of Object.entries(werte)) s.put(v, k); continue; }
+    s.clear();
+    for (const w of werte) s.put(w);
+  }
+});
 
 /** Mehrere Werte in einer Transaktion (z. B. „Grundwortschatz hinzufügen“, Einstufung). */
 export const mehrereSchreiben = (name, werte) => mit(name, "readwrite", (s) => { for (const w of werte) s.put(w); });

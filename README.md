@@ -16,6 +16,7 @@ Spanisch aus Spanien (mit *vosotros*).
 | `grammatik.js` | Texte für Nachschlagen: je Zeit Verwendung, Bildung, Achtung, Signalwörter, Beispiele; Themen (reflexiv, ser/estar …) |
 | `lernen.js` | Leitner-Fächer, Art der Abfrage je Fach, Stand je Konzept, Übung zusammenstellen, Antwort prüfen |
 | `speicher.js` | IndexedDB |
+| `backup.js` | Sicherung: erstellen, lesen/prüfen, zusammenführen (ohne Oberfläche) |
 | `verben.json` | Verbformen (erzeugt mit `tools/verben.py`, nicht von Hand ändern) |
 | `sw.js` | Offline: alle App-Dateien samt `verben.json` |
 
@@ -96,6 +97,17 @@ geht sie zu (Lösung sichtbar), „Weiter“ öffnet sie wieder. Felder bekommen
 **Kein Zoomen auf iOS:** Eingabefelder ≥ 16px (sonst zoomt Safari beim Antippen), `touch-action: manipulation` (Doppeltippen),
 `maximum-scale=1` und `gesturestart` abfangen (Zwei-Finger-Geste).
 
+## Sicherung und Zeiten von Hand
+
+- **Sicherung** (Einstellungen → Daten & Backup): JSON-Datei mit Auswahl, eigenen Verben, Lernstand (samt Verlauf), Zeiten von Hand
+  und Einstellungen (`backup.js`, FASSUNG 1). iPhone: Teilen-Menü (`navigator.share` mit Datei), sonst Download. Einspielen:
+  Vorschau, dann **Zusammenführen** (Verben und Zeiten vereint, je Form der neuere Stand nach `zuletzt`, Einstellungen von hier)
+  oder **Ersetzen** (mit Rückfrage; `speicher.allesErsetzen` leert und füllt alles in einer Transaktion), danach Neuladen.
+  Erinnerung im Training ab 30 geübten Formen, wenn die letzte Sicherung länger als 14 Tage her ist (meta `letztesBackup`).
+- **Zeiten von Hand** (Seite einer Zeit → „Zum Training hinzufügen“, meta `zeiten`): kommen zu den automatisch aktiven dazu
+  (`lernen.aktiveKonzepte(staende, manuell)`); noch nicht geübte halten die automatische Einführung nicht auf und lassen sich
+  wieder herausnehmen. Geübte gelten wie begonnene.
+
 ## Datenformat
 
 Nutzer haben echte Lernstände im Browser. Jede neue Version muss Datenbank und Backups jeder früheren Version lesen können.
@@ -106,8 +118,8 @@ Nutzer haben echte Lernstände im Browser. Jede neue Version muss Datenbank und 
 
 ## Stand und nächste Schritte
 
-0.7 (Testversion): Gezielte Übung je Verb. Lernstand und Fehlerhistorie je Verb, weniger Klicks, Tastatur bleibt offen. Grammatiktexte, Beispielsätze im Trainer, Trainer als Lückentext, Einstufung. Verbdaten, Konjugation, Lernlogik, Verzeichnis mit „Meine Verben“, Nachschlagen mit Bildung an hablar/comer/vivir,
-Trainer mit Stand-Übersicht. Als Nächstes: Backup, Beispielsätze für weitere Verben, Browser-Tests im Repo, eigene Verben anlegen. Später: Vokabeltrainer, Abgleich
+0.8 (Testversion): Sicherung, Zeiten von Hand. Gezielte Übung je Verb. Lernstand und Fehlerhistorie je Verb, weniger Klicks, Tastatur bleibt offen. Grammatiktexte, Beispielsätze im Trainer, Trainer als Lückentext, Einstufung. Verbdaten, Konjugation, Lernlogik, Verzeichnis mit „Meine Verben“, Nachschlagen mit Bildung an hablar/comer/vivir,
+Trainer mit Stand-Übersicht. Als Nächstes: Beispielsätze für weitere Verben, Browser-Tests im Repo, eigene Verben anlegen. Später: Vokabeltrainer, Abgleich
 zwischen Geräten.
 
 ## Lizenz

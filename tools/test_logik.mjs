@@ -1,6 +1,7 @@
 // Tests für konjugation.js und lernen.js. Läuft mit JavaScriptCore (macOS: tools/pruefen.py) oder Node (CI): node tools/test_logik.mjs
 import { anhaengen, vorsilbe, regeln, konjugieren, betonung, regelEndung } from "../konjugation.js";
 import { beispiel } from "../beispiele.js";
+import * as B from "../backup.js";
 import { ZEITEN, THEMEN } from "../grammatik.js";
 import { KONZEPTE as ALLE_KONZEPTE } from "../konzepte.js";
 import { beantworten, konzeptStand, aktiveKonzepte, uebung, pruefen, abfragen, schluessel, abfrageArt, teilen, auswahl, mischen, einstufungsFragen, einstufen, zusaetzlich, verbUebung } from "../lernen.js";
@@ -110,6 +111,26 @@ gleich(zusaetzlich({ ...nichtFaellig, faellig: t0 - 1 }, true, t0).fach, 4, "fä
 gleich(zusaetzlich(undefined, true, t0).fach, 2, "neu + richtig → normal");
 gleich(zusaetzlich({ ...nichtFaellig, fach: 1 }, true, t0).fach, 2, "Fach 1 (nach Fehler) + richtig → vor");
 gleich(verbUebung(["a", "b", "c", "d"], { a: { fach: 4, falsch: 0 }, b: { fach: 2, falsch: 1 }, c: { fach: 1, falsch: 3 } }), ["c", "b", "d", "a"], "Verbübung: Fehler, neu, Rest");
+
+// Zeiten von Hand
+gleich(aktiveKonzepte({}, ["indef"]), ["pres", "indef"], "von Hand: Indefinido dazu, Presente kommt trotzdem");
+gleich(aktiveKonzepte({ pres: { status: "lerne", weiter: 0.3 } }, ["indef"]), ["pres", "indef"], "von Hand + automatisch, nichts gefestigt");
+gleich(aktiveKonzepte({ pres: { status: "lerne", weiter: 0.7 } }, ["indef"]), ["pres", "ger", "indef"], "von Hand hält die Automatik nicht auf");
+gleich(aktiveKonzepte({ pres: { status: "lerne", weiter: 0.7 }, indef: { status: "lerne", weiter: 0.1 } }, ["indef"]), ["pres", "indef"], "geübte Handzeit zählt wie begonnen");
+
+// Sicherung
+const sich = B.erstellen({ auswahl: [{ i: "ser", seit: 1 }], lernstand: [{ id: "ser|pres|0", fach: 3, zuletzt: 5 }], zeiten: ["indef"], einstellungen: { akzente: "streng" } }, "0.8.0", new Date(0));
+const gelesen = B.lesen(JSON.stringify(sich));
+gleich([gelesen.auswahl.length, gelesen.lernstand[0].fach, gelesen.zeiten, gelesen.version], [1, 3, ["indef"], "0.8.0"], "Sicherung hin und zurück");
+const wirft = (f) => { try { f(); return "kein Fehler"; } catch (e) { return e.message.split(" ")[0]; } };
+gleich(wirft(() => B.lesen("kein json")), "Das", "Sicherung: kein JSON");
+gleich(wirft(() => B.lesen(JSON.stringify({ app: "andere" }))), "Das", "Sicherung: fremde Datei");
+gleich(wirft(() => B.lesen(JSON.stringify({ ...sich, fassung: 99 }))), "Die", "Sicherung: neuere Fassung");
+gleich(B.lesen(JSON.stringify({ ...sich, lernstand: [{ id: "kaputt", fach: 2 }, { id: "a|b|0", fach: 9 }, { id: "a|b|1", fach: 2 }] })).lernstand.length, 1, "Sicherung: kaputte Einträge fallen weg");
+const zf = B.zusammenfuehren(
+  { auswahl: [{ i: "ser" }], eigene: [], lernstand: [{ id: "x|pres|0", fach: 2, zuletzt: 10 }, { id: "x|pres|1", fach: 5, zuletzt: 30 }], zeiten: ["fut"], einstellungen: { a: 1 } },
+  { auswahl: [{ i: "ser" }, { i: "ir" }], eigene: [], lernstand: [{ id: "x|pres|0", fach: 4, zuletzt: 20 }, { id: "x|pres|1", fach: 1, zuletzt: 25 }, { id: "x|pres|2", fach: 3, zuletzt: 1 }], zeiten: ["indef"], einstellungen: { a: 2 } });
+gleich([zf.auswahl.map((x) => x.i), zf.lernstand.map((x) => x.fach), zf.zeiten, zf.einstellungen.a], [["ser", "ir"], [4, 5, 3], ["fut", "indef"], 1], "Zusammenführen: neuerer Stand je Form");
 
 // Einstufung
 const pl = abfragen(["ser", "estar", "tener", "ir", "hacer", "poder", "decir", "ver", "dar", "saber", "querer", "venir"], "pres");

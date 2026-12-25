@@ -6,12 +6,12 @@
  * Einstufung (`einstufung: true`): immer ganz tippen, nichts wird je Antwort gespeichert, keine Wiederholung – app.js wertet
  * am Ende mit lernen.einstufen aus.
  */
-import { icon } from "./icons.js?v=8";
-import * as V from "./verben.js?v=8";
-import { KONZEPT, PERSONEN } from "./konzepte.js?v=8";
-import { abfrageArt, auswahl, teilen, pruefen, beantworten, zusaetzlich } from "./lernen.js?v=8";
-import { regelEndung } from "./konjugation.js?v=8";
-import { beispiel } from "./beispiele.js?v=8";
+import { icon } from "./icons.js?v=9";
+import * as V from "./verben.js?v=9";
+import { KONZEPT, PERSONEN } from "./konzepte.js?v=9";
+import { abfrageArt, auswahl, teilen, pruefen, beantworten, zusaetzlich } from "./lernen.js?v=9";
+import { regelEndung } from "./konjugation.js?v=9";
+import { beispiel } from "./beispiele.js?v=9";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const AKZENTE = ["á", "é", "í", "ó", "ú", "ñ", "ü"];

@@ -24,7 +24,7 @@
  * falsche → Fach 1, alle übrigen Formen der Zeit → Fach 4, verteilt über die nächsten 1–8 Tage zur Bestätigung.
  * Nicht bestanden: nur die getesteten zählen (richtig → Fach 4, falsch → Fach 1).
  */
-import { KONZEPTE, KONZEPT } from "./konzepte.js?v=8";
+import { KONZEPTE, KONZEPT } from "./konzepte.js?v=9";
 
 export const FAELLIG_TAGE = [0, 1, 2, 4, 8, 16];
 export const SICHER = 5, KANN_ANTEIL = 0.8, WACKELT_ANTEIL = 0.2, WEITER_FACH = 3, WEITER_ANTEIL = 0.6;
@@ -94,12 +94,18 @@ export function konzeptStand(liste, stand) {
   return { status, anteil, gesamt: liste.length, geuebt, sicher, weiter: liste.length ? weit / liste.length : 0 };
 }
 
-/** Welche Konzepte übt der Trainer gerade? Alle begonnenen und, wenn diese gefestigt sind, das nächste der Lernreihenfolge. */
-export function aktiveKonzepte(staende) {
-  const begonnen = KONZEPTE.filter((k) => staende[k.id] && staende[k.id].status !== "neu").map((k) => k.id);
-  const gefestigt = begonnen.every((id) => staende[id].weiter >= WEITER_ANTEIL || staende[id].status === "kann");
+/**
+ * Welche Konzepte übt der Trainer gerade? Alle begonnenen, die von Hand hinzugefügten (`manuell`) und – wenn die begonnenen
+ * gefestigt sind – das nächste der Lernreihenfolge. Von Hand hinzugefügte, noch nicht geübte Zeiten halten die automatische
+ * Einführung nicht auf.
+ */
+export function aktiveKonzepte(staende, manuell = []) {
+  const geuebt = (id) => staende[id] && staende[id].status !== "neu";
+  const begonnen = KONZEPTE.filter((k) => geuebt(k.id) || manuell.includes(k.id)).map((k) => k.id);
+  const gefestigt = begonnen.filter(geuebt).every((id) => staende[id].weiter >= WEITER_ANTEIL || staende[id].status === "kann");
   const naechstes = KONZEPTE.find((k) => !begonnen.includes(k.id));
-  return gefestigt && naechstes ? [...begonnen, naechstes.id] : begonnen.length ? begonnen : [KONZEPTE[0].id];
+  const ids = gefestigt && naechstes ? [...begonnen, naechstes.id] : begonnen.length ? begonnen : [KONZEPTE[0].id];
+  return KONZEPTE.map((k) => k.id).filter((id) => ids.includes(id)); // immer in Lernreihenfolge
 }
 
 /**
