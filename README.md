@@ -63,6 +63,8 @@ Tagen), falsch → Fach 1 (noch einmal in derselben Übung).
 `trainer.js`: Übung mit bis zu 20 Abfragen (`lernen.uebung`: Fälliges zuerst, dann bis zu 12 neue, reihum aus den Zeiten, die neueste
 zuerst), gemischt, gleiche Verben nicht direkt hintereinander. Jede Antwort wird sofort gespeichert. Falsche Abfragen kommen am Ende
 noch einmal (höchstens zweimal). Auswahl: richtige Form + drei Verwechslungen (regelmäßig gebildete Fehlform, andere Person, andere Zeit).
+Darstellung als Lückentext: Zeit und Verb oben zentriert, darunter „Person + Lücke“ (Imperativ „(tú) ¡___!“, Gerundio „estar ___“);
+Auswahl = langer leerer Strich mit vier Antworten darunter, Endung = Stamm + kurzer Strich, ganz tippen = langer Strich.
 Tastatur: 1–4, Enter, Esc. Nichts fällig → „Trotzdem üben“ (Geübtes, am frühesten fällig zuerst, keine neuen).
 Auswertung: Quote beim ersten Versuch, Änderungen am Stand, neu dazugekommene Zeiten, Fehler zum Merken.
 
@@ -79,7 +81,7 @@ Nutzer haben echte Lernstände im Browser. Jede neue Version muss Datenbank und 
 
 ## Stand und nächste Schritte
 
-0.3 (Testversion): Einstufung. Verbdaten, Konjugation, Lernlogik, Verzeichnis mit „Meine Verben“, Nachschlagen mit Bildung an hablar/comer/vivir,
+0.4 (Testversion): Trainer als Lückentext, Einstufung. Verbdaten, Konjugation, Lernlogik, Verzeichnis mit „Meine Verben“, Nachschlagen mit Bildung an hablar/comer/vivir,
 Trainer mit Stand-Übersicht. Als Nächstes: Grammatiktexte, Backup, Browser-Tests im Repo, eigene Verben anlegen. Später: Vokabeltrainer, Abgleich
 zwischen Geräten.
 

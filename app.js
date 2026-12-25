@@ -3,14 +3,14 @@
  * Links (Mac) bzw. zuerst (iPhone) die Liste, rechts bzw. darübergeschoben der Inhalt. Zustand der Ansicht in localStorage
  * („pasito-ansicht“), Daten in IndexedDB (speicher.js).
  */
-import { icon } from "./icons.js?v=3";
-import * as db from "./speicher.js?v=3";
-import * as V from "./verben.js?v=3";
-import { KONZEPTE, KONZEPT, PERSONEN } from "./konzepte.js?v=3";
-import { abfragen, konzeptStand, aktiveKonzepte, uebung, mischen, einstufungsFragen, einstufen, EINSTUFUNG_FRAGEN, EINSTUFUNG_GRENZE } from "./lernen.js?v=3";
-import { Uebung } from "./trainer.js?v=3";
+import { icon } from "./icons.js?v=4";
+import * as db from "./speicher.js?v=4";
+import * as V from "./verben.js?v=4";
+import { KONZEPTE, KONZEPT, PERSONEN } from "./konzepte.js?v=4";
+import { abfragen, konzeptStand, aktiveKonzepte, uebung, mischen, einstufungsFragen, einstufen, EINSTUFUNG_FRAGEN, EINSTUFUNG_GRENZE } from "./lernen.js?v=4";
+import { Uebung } from "./trainer.js?v=4";
 
-const VERSION = "0.3.0";
+const VERSION = "0.4.0";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const STAND_TEXT = { neu: "neu", lerne: "lerne ich", kann: "kann ich", wackelt: "wackelt" };

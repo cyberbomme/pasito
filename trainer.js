@@ -6,14 +6,15 @@
  * Einstufung (`einstufung: true`): immer ganz tippen, nichts wird je Antwort gespeichert, keine Wiederholung – app.js wertet
  * am Ende mit lernen.einstufen aus.
  */
-import { icon } from "./icons.js?v=3";
-import * as V from "./verben.js?v=3";
-import { KONZEPT, PERSONEN } from "./konzepte.js?v=3";
-import { abfrageArt, auswahl, teilen, pruefen, beantworten } from "./lernen.js?v=3";
-import { regelEndung } from "./konjugation.js?v=3";
+import { icon } from "./icons.js?v=4";
+import * as V from "./verben.js?v=4";
+import { KONZEPT, PERSONEN } from "./konzepte.js?v=4";
+import { abfrageArt, auswahl, teilen, pruefen, beantworten } from "./lernen.js?v=4";
+import { regelEndung } from "./konjugation.js?v=4";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const AKZENTE = ["á", "é", "í", "ó", "ú", "ñ", "ü"];
+const IMP_PERSON = ["", "tú", "usted", "nosotros", "vosotros", "ustedes"];
 const VERWECHSLUNG = ["pres", "indef", "impf", "perf", "fut", "cond", "sp", "si", "imp", "plusc"];
 const WEITER_NACH = 750;
 /** Bedeutung für die Abfrage: bis zum ersten „;“, ohne Beispiele in Klammern („(me gusta = ich mag)“), Erklärungen bleiben („sein (Zustand, Ort)“). */
@@ -23,13 +24,15 @@ const kurz = (de) => de.split(";")[0].replace(/\s*\([^)]*=[^)]*\)/g, "").trim();
 export function verwechslungen(i, k, p) {
   const richtig = V.form(i, k, p), f = V.formen(i), regel = V.regelFormen(i);
   const a = [], b = [], c = [];
+  // Ohne Stamm (ir) ergibt die „regelmäßige“ Form nur die Endung („o“) – keine sinnvolle Verwechslung
+  const ohneStamm = i.replace(/se$/, "").length <= 2;
   if (k === "ger") {
-    if (regel) a.push(regel.ger);
+    if (regel && !ohneStamm) a.push(regel.ger);
     b.push(f.part);
     const stamm = f.pres[2].replace(/^(me|te|se|nos|os) /, "").replace(/[aeo]$/, "");
     c.push(stamm + (i.replace(/se$/, "").endsWith("ar") ? "ando" : "iendo"), i.replace(/se$/, "").replace(/r$/, "ndo"));
   } else {
-    if (regel?.[k]?.[p]) a.push(regel[k][p]);
+    if (regel?.[k]?.[p] && !ohneStamm) a.push(regel[k][p]);
     const k2 = KONZEPT[k];
     for (const q of [...k2.personen].sort((x, y) => Math.abs(x - p) - Math.abs(y - p))) if (q !== p) b.push(f[k][q]);
     for (const z of VERWECHSLUNG) if (z !== k && f[z]?.[p]) c.push(f[z][p]);
@@ -79,28 +82,39 @@ export class Uebung {
     this.zeichnen();
   }
 
+  /**
+   * Lückentext: Person vor der Lücke („nosotros ____“), Imperativ „(tú) ¡____!“, Gerundio „estar ____“.
+   * Lücke je Stufe: Auswahl = langer leerer Strich (füllt sich mit der Antwort), Endung = Stamm + kurzer Strich, Tippen = langer Strich.
+   */
+  luecke() {
+    const a = this.aktuell;
+    const eingabe = (klasse, platz) => `<input id="u-antwort" class="${klasse}" lang="es" autocomplete="off" autocapitalize="off" autocorrect="off"
+      spellcheck="false" enterkeyhint="done" aria-label="${platz}" size="1">`;
+    const luecke = a.art === "auswahl" ? `<span class="u-luecke" aria-label="Lücke"></span>`
+      : a.art === "endung" ? `<span class="u-wort"><span class="u-vorgabe">${esc(a.teil.vorgabe)}</span>${eingabe("u-kurz", "Endung")}</span>`
+      : eingabe("u-lang", "Form");
+    if (a.k === "ger") return `<span class="u-person">estar</span>${luecke}`;
+    if (a.k.startsWith("imp")) return `<span class="u-person">(${IMP_PERSON[a.p]})</span><span class="u-befehl">¡${luecke}!</span>`;
+    return `<span class="u-person">${esc(PERSONEN[a.p])}</span>${luecke}`;
+  }
+
   zeichnen() {
     const a = this.aktuell, k = KONZEPT[a.k], v = V.verb(a.i);
     const fertig = this.n, gesamt = this.n + this.warteschlange.length + 1;
-    const person = a.k === "ger" ? "Gerundio" : a.k.startsWith("imp") ? `${PERSONEN[a.p]} – Befehl` : PERSONEN[a.p];
-    let feld = "";
-    if (a.art === "auswahl") {
-      feld = `<div class="u-wahl">${a.wahl.map((w, n) => `<button class="u-option" data-wahl="${esc(w)}"><span class="u-nr">${n + 1}</span>${esc(w)}</button>`).join("")}</div>`;
-    } else {
-      feld = `<form class="u-eingabe" data-pruefen>
-        <label class="u-feld">${a.teil ? `<span class="u-vorgabe">${esc(a.teil.vorgabe)}</span>` : ""}<input id="u-antwort" lang="es" autocomplete="off"
-          autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="${a.teil ? "Endung" : "Form eintippen"}" aria-label="Antwort"></label>
-        <div class="u-akzente">${AKZENTE.map((x) => `<button type="button" class="u-taste" data-akzent="${x}" tabindex="-1">${x}</button>`).join("")}</div>
-        <button class="knopf haupt u-pruefen">Prüfen</button></form>`;
-    }
+    const feld = a.art === "auswahl"
+      ? `<div class="u-wahl">${a.wahl.map((w, n) => `<button class="u-option" data-wahl="${esc(w)}"><span class="u-nr">${n + 1}</span>${esc(w)}</button>`).join("")}</div>`
+      : `<div class="u-akzente">${AKZENTE.map((x) => `<button type="button" class="u-taste" data-akzent="${x}" tabindex="-1">${x}</button>`).join("")}</div>
+        <button class="knopf haupt u-pruefen">Prüfen</button>`;
     this.wurzel.innerHTML = `<div class="u-kopf">
         <button class="rund" data-u="schliessen" aria-label="Übung beenden" title="Übung beenden (Esc)">${icon("close")}</button>
         <div class="u-fortschritt"><span style="width:${Math.round((fertig / gesamt) * 100)}%"></span></div>
         <span class="grau klein">${fertig + 1} / ${gesamt}</span></div>
       <div class="u-karte" data-s="${esc(a.s)}">
-        <div class="u-zeit">${this.o.einstufung ? "Einstufung · " : ""}${esc(k.name)} <span class="grau">· ${esc(k.de)}</span></div>
-        <div class="u-verb">${esc(a.i)} <span class="grau">${esc(kurz(v.de))}</span></div>
-        <div class="u-person">${esc(person)}</div>
+        <div class="u-zeit">${this.o.einstufung ? "Einstufung · " : ""}${esc(k.name)}</div>
+        <div class="u-zeitde">${esc(k.de)}</div>
+        <div class="u-verb">${esc(a.i)}</div>
+        <div class="u-bedeutung">${esc(kurz(v.de))}</div>
+        <div class="u-satz">${this.luecke()}</div>
         ${feld}
         <div class="u-rueck" aria-live="polite"></div>
       </div>`;
@@ -123,7 +137,7 @@ export class Uebung {
     }
     const w = t.closest("[data-wahl]");
     if (w && !this.aktuell.antwort) return this.antworten(w.dataset.wahl, w);
-    if (t.closest(".u-pruefen")) { e.preventDefault(); this.tippenPruefen(); }
+    if (t.closest(".u-pruefen")) this.tippenPruefen();
   }
 
   taste(e) {
@@ -162,8 +176,11 @@ export class Uebung {
       if (b.dataset.wahl === a.richtig) b.classList.add("richtig");
       else if (b === knopf) b.classList.add("falsch");
     });
+    // Lücke füllen: bei der Auswahl mit der richtigen Form, beim Tippen bleibt die Eingabe (grün/rot)
+    const l = this.wurzel.querySelector(".u-luecke");
+    if (l) { l.textContent = a.richtig; l.classList.add(erg.richtig ? "richtig" : "falsch"); }
     const f = this.wurzel.querySelector("#u-antwort");
-    if (f) { f.readOnly = true; f.closest(".u-feld").classList.add(erg.richtig ? "richtig" : "falsch"); }
+    if (f) { f.readOnly = true; f.blur(); f.classList.add(erg.richtig ? "richtig" : "falsch"); }
     this.wurzel.querySelector(".u-akzente")?.setAttribute("hidden", "");
     this.wurzel.querySelector(".u-pruefen")?.setAttribute("hidden", "");
     const unreg = V.unregelmaessig(a.i).has(a.k === "ger" ? "ger" : `${a.k}|${a.p}`);

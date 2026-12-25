@@ -149,40 +149,43 @@ details.weitere .karten { margin-top: 6px; }
 #update { margin: 10px 14px 0; padding: 10px 12px; border-radius: 12px; background: var(--zart); color: var(--auf-zart); display: flex; align-items: center; gap: 10px; }
 #update button { margin-left: auto; }
 
-/* ---------------------------------------------------------------- Trainer */
+/* ---------------------------------------------------------------- Trainer (Lückentext) */
 .u-wurzel { max-width: 560px; margin: 0 auto; padding: 12px 14px calc(24px + var(--unten)); min-height: 100%; display: flex; flex-direction: column; }
 .u-kopf { display: flex; align-items: center; gap: 12px; padding-top: var(--oben); }
 @media (min-width: 820px) { .u-kopf { padding-top: 0; } }
 .u-fortschritt { flex: 1; height: 8px; border-radius: 4px; background: var(--flaeche3); overflow: hidden; }
 .u-fortschritt > span { display: block; height: 100%; background: var(--akzent); border-radius: 4px; transition: width 0.3s; }
-.u-karte { margin-top: 6vh; display: flex; flex-direction: column; gap: 6px; }
-.u-zeit { font-size: 13px; font-weight: 700; color: var(--akzent); }
-.u-zeit .grau { font-weight: 500; }
-.u-verb { font: 700 30px/1.2 var(--rund); }
-.u-verb .grau { font: 500 16px var(--rund); margin-left: 4px; }
-.u-person { font: 600 20px var(--rund); color: var(--grau); margin-bottom: 18px; }
-.u-wahl { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-@media (max-width: 380px) { .u-wahl { grid-template-columns: 1fr; } }
-.u-option { position: relative; border: 2px solid transparent; border-radius: 16px; background: var(--flaeche2); padding: 16px 12px; font: 600 18px var(--rund);
-  min-height: 62px; color: var(--text); transition: background 0.15s, border-color 0.15s; }
+.u-karte { display: flex; flex-direction: column; align-items: center; text-align: center; padding-top: 6vh; }
+.u-zeit { font-size: 13px; font-weight: 700; color: var(--akzent); letter-spacing: 0.04em; text-transform: uppercase; }
+.u-zeitde { font-size: 13px; color: var(--grau); margin-top: 2px; }
+.u-verb { font: 700 34px/1.15 var(--rund); margin-top: 16px; }
+.u-bedeutung { color: var(--grau); font-size: 15px; }
+.u-satz { margin: 36px 0 28px; font: 600 26px/1.4 var(--rund); display: flex; align-items: baseline; justify-content: center; flex-wrap: wrap; gap: 4px 10px; max-width: 100%; }
+.u-befehl, .u-wort { display: inline-flex; align-items: baseline; }
+.u-vorgabe { white-space: pre; }
+.u-luecke { display: inline-block; min-width: 5.5em; min-height: 1.35em; border-bottom: 3px solid var(--akzent); text-align: left; padding: 0 2px; }
+.u-satz input { border: 0; border-bottom: 3px solid var(--akzent); border-radius: 0; background: none; outline: none; padding: 0 2px; margin: 0;
+  font: 600 26px/1.4 var(--rund) !important; color: var(--akzent); -webkit-appearance: none; appearance: none; }
+.u-kurz { width: 3.2em; }
+.u-lang { width: min(8em, 72vw); }
+.u-luecke.richtig, .u-satz input.richtig { color: var(--kann); border-color: var(--kann); }
+.u-luecke.falsch { color: var(--text); border-color: var(--wackelt); }
+.u-satz input.falsch { color: var(--wackelt); border-color: var(--wackelt); }
+.u-satz input.falsch { text-decoration: line-through; }
+.u-wahl { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
+@media (max-width: 340px) { .u-wahl { grid-template-columns: 1fr; } }
+.u-option { position: relative; border: 2px solid transparent; border-radius: 16px; background: var(--flaeche2); padding: 14px 8px; font: 600 18px var(--rund);
+  min-height: 58px; color: var(--text); transition: background 0.15s, border-color 0.15s, opacity 0.15s; }
 .u-option:not(:disabled):hover { border-color: var(--zart); }
-.u-option:disabled { cursor: default; opacity: 0.55; }
+.u-option:disabled { cursor: default; opacity: 0.45; }
 .u-option.richtig { background: var(--kann-zart); color: var(--kann); border-color: var(--kann); opacity: 1; }
 .u-option.falsch { background: var(--wackelt-zart); color: var(--wackelt); border-color: var(--wackelt); opacity: 1; }
 .u-nr { position: absolute; left: 10px; top: 7px; font-size: 11px; color: var(--grau); font-weight: 600; }
 @media (hover: none) { .u-nr { display: none; } }
-.u-eingabe { display: flex; flex-direction: column; gap: 10px; }
-.u-feld { display: flex; align-items: baseline; gap: 0; background: var(--flaeche2); border: 2px solid transparent; border-radius: 16px; padding: 12px 16px;
-  font: 600 22px var(--rund); }
-.u-feld:focus-within { border-color: var(--akzent); }
-.u-feld.richtig { border-color: var(--kann); background: var(--kann-zart); }
-.u-feld.falsch { border-color: var(--wackelt); background: var(--wackelt-zart); }
-.u-vorgabe { color: var(--grau); white-space: pre; }
-.u-feld input { flex: 1; min-width: 0; border: 0; background: none; outline: none; padding: 0; font: 600 22px var(--rund) !important; color: var(--text); }
-.u-akzente { display: flex; gap: 6px; flex-wrap: wrap; }
+.u-akzente { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
 .u-taste { border: 0; border-radius: 10px; background: var(--flaeche2); min-width: 42px; height: 42px; font: 600 18px var(--rund); color: var(--text); }
-.u-pruefen { align-self: flex-start; padding: 12px 22px; }
-.u-rueck { margin-top: 16px; display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+.u-pruefen { margin-top: 16px; padding: 12px 26px; }
+.u-rueck { margin-top: 18px; display: flex; flex-direction: column; gap: 12px; align-items: center; }
 .u-rueck:empty { display: none; }
 .u-gut { display: flex; align-items: center; gap: 8px; color: var(--kann); font-weight: 700; font-size: 17px; }
 .u-schlecht { color: var(--wackelt); font-size: 17px; }
