@@ -1,0 +1,344 @@
+/*
+ * Pasito – Oberfläche. Vier Bereiche (Leiste unten bzw. oben in der Spalte): Verben, Nachschlagen, Training, Einstellungen.
+ * Links (Mac) bzw. zuerst (iPhone) die Liste, rechts bzw. darübergeschoben der Inhalt. Zustand der Ansicht in localStorage
+ * („pasito-ansicht“), Daten in IndexedDB (speicher.js).
+ */
+import { icon } from "./icons.js?v=1";
+import * as db from "./speicher.js?v=1";
+import * as V from "./verben.js?v=1";
+import { KONZEPTE, KONZEPT, PERSONEN } from "./konzepte.js?v=1";
+import { abfragen, konzeptStand, aktiveKonzepte } from "./lernen.js?v=1";
+
+const VERSION = "0.1.0";
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const STAND_TEXT = { neu: "neu", lerne: "lerne ich", kann: "kann ich", wackelt: "wackelt" };
+const BEREICHE = [
+  { id: "verben", name: "Verben", icon: "format-list-bulleted" },
+  { id: "nachschlagen", name: "Nachschlagen", icon: "book-open-variant" },
+  { id: "training", name: "Training", icon: "school-outline" },
+  { id: "einstellungen", name: "Einstellungen", icon: "cog-outline" },
+];
+
+// ---------------------------------------------------------------- Zustand
+const ansicht = (() => {
+  const vorgabe = { bereich: "verben", filter: "meine", darstellung: "auto", akzente: "streng" };
+  try { return { ...vorgabe, ...JSON.parse(localStorage.getItem("pasito-ansicht")) }; } catch (e) { return vorgabe; }
+})();
+const merken = () => { try { localStorage.setItem("pasito-ansicht", JSON.stringify(ansicht)); } catch (e) { /* privater Modus */ } };
+
+let auswahl = new Map();   // Infinitiv → { i, seit }
+let lernstand = {};        // Schlüssel → Eintrag
+let detail = null;         // { art: "verb"|"konzept"|…, id }
+let suche = "";
+
+const meineVerben = () => V.alleVerben().filter((v) => auswahl.has(v.i)).map((v) => v.i);
+function formVorhanden(i, konzept, p) {
+  const f = V.formen(i)[konzept];
+  return Array.isArray(f) ? !!f[p] : !!f;
+}
+function staende() {
+  const meine = meineVerben(), s = {};
+  for (const k of KONZEPTE) s[k.id] = konzeptStand(abfragen(meine, k.id, formVorhanden), lernstand);
+  return s;
+}
+
+// ---------------------------------------------------------------- Start
+async function start() {
+  $("#suchsymbol").innerHTML = icon("magnify");
+  $("#navi").innerHTML = BEREICHE.map((b) => `<button data-bereich="${b.id}">${icon(b.icon)}<span>${b.name}</span></button>`).join("");
+  $("#navi").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) bereichWaehlen(b.dataset.bereich); });
+  $("#suche").addEventListener("input", (e) => { suche = e.target.value; liste(); $("#rollen").scrollTop = 0; });
+  $("#liste").addEventListener("click", listenKlick);
+  $("#schalter").addEventListener("click", (e) => { const b = e.target.closest("[data-filter]"); if (b) { ansicht.filter = b.dataset.filter; merken(); liste(); } });
+  $("#inhalt").addEventListener("click", inhaltKlick);
+  addEventListener("popstate", () => { if (detail) { detail = null; zeigen(); } });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", darstellungSetzen);
+  try {
+    const [a, l, eigene] = await Promise.all([db.alle("auswahl"), db.alle("lernstand"), db.alle("eigene")]);
+    auswahl = new Map(a.map((x) => [x.i, x]));
+    lernstand = Object.fromEntries(l.map((x) => [x.id, x]));
+    await V.laden(eigene);
+  } catch (e) {
+    $("#liste").innerHTML = `<div class="hinweisbox"><p>Die Daten lassen sich nicht laden: ${esc(e.message)}</p></div>`;
+    return;
+  }
+  bereichWaehlen(ansicht.bereich, true);
+  if ("serviceWorker" in navigator) updatesEinrichten();
+}
+
+function bereichWaehlen(id, ersterAufruf = false) {
+  ansicht.bereich = BEREICHE.some((b) => b.id === id) ? id : "verben";
+  merken();
+  if (!ersterAufruf) detail = null;
+  suche = "";
+  $("#suche").value = "";
+  for (const b of $("#navi").children) b.classList.toggle("an", b.dataset.bereich === ansicht.bereich);
+  const b = BEREICHE.find((x) => x.id === ansicht.bereich);
+  $("#titel").textContent = b.name;
+  $("#suchzeile").hidden = ansicht.bereich !== "verben";
+  liste();
+  zeigen();
+  $("#rollen").scrollTop = 0;
+}
+
+// ---------------------------------------------------------------- Liste (linke Spalte)
+function liste() {
+  const l = $("#liste");
+  $("#schalter").innerHTML = "";
+  $("#zusatz").textContent = "";
+  if (ansicht.bereich === "verben") return verbListe(l);
+  if (ansicht.bereich === "nachschlagen") return konzeptListe(l, false);
+  if (ansicht.bereich === "training") return konzeptListe(l, true);
+  return einstellungenListe(l);
+}
+
+function verbZeile(v) {
+  const drin = auswahl.has(v.i), unreg = v.m === "x";
+  return `<div class="zeile${detail?.id === v.i ? " aktiv" : ""}" data-verb="${esc(v.i)}" role="button" tabindex="0">
+    <div class="text"><div class="haupt">${esc(v.i)} ${unreg ? '<span class="marke unreg">unregelm.</span>' : ""}</div>
+    <div class="neben">${esc(v.de)}</div></div>
+    <button class="rund${drin ? " an" : ""}" data-umschalten="${esc(v.i)}" title="${drin ? "Aus meinen Verben entfernen" : "Zu meinen Verben"}" aria-label="${drin ? "Entfernen" : "Hinzufügen"}">${icon(drin ? "check" : "plus")}</button></div>`;
+}
+
+function verbListe(l) {
+  const meine = ansicht.filter === "meine";
+  $("#schalter").innerHTML = `<button class="chip${meine ? " an" : ""}" data-filter="meine">Meine Verben (${auswahl.size})</button><button class="chip${meine ? "" : " an"}" data-filter="alle">Alle (${V.alleVerben().length})</button>`;
+  const basis = meine && !suche ? V.alleVerben().filter((v) => auswahl.has(v.i)) : V.alleVerben();
+  const treffer = V.suchen(suche, basis);
+  let html = "";
+  if (meine && !suche && !auswahl.size) {
+    html = `<div class="hinweisbox"><p><b>Noch keine Verben ausgewählt.</b> Fang mit dem Grundwortschatz an: ${V.GRUNDWORTSCHATZ.length} Verben, die man im Alltag
+      ständig braucht (ser, estar, tener, ir …). Weitere kannst du jederzeit dazunehmen.</p>
+      <div class="knoepfe"><button class="knopf haupt" data-aktion="grundwortschatz">Grundwortschatz hinzufügen</button>
+      <button class="knopf" data-filter="alle">Alle Verben ansehen</button></div></div>`;
+  } else {
+    if (!treffer.length) html = `<div class="hinweisbox"><p>Kein Verb gefunden.</p></div>`;
+    html += treffer.slice(0, 300).map(verbZeile).join("");
+    if (treffer.length > 300) html += `<p class="mehr grau klein">… und ${treffer.length - 300} weitere – Suche verfeinern.</p>`;
+    if (meine && !suche) {
+      const fehlend = V.GRUNDWORTSCHATZ.filter((i) => !auswahl.has(i)).length;
+      html += `<div class="mehr knoepfe"><button class="knopf haupt" data-aktion="naechste">+10 nächste wichtige Verben</button>
+        ${fehlend ? `<button class="knopf" data-aktion="grundwortschatz">Grundwortschatz ergänzen (${fehlend})</button>` : ""}</div>`;
+    }
+  }
+  l.innerHTML = html;
+}
+
+function konzeptListe(l, training) {
+  const st = staende(), aktiv = new Set(aktiveKonzepte(st));
+  let html = "";
+  if (training) {
+    html += `<div class="hinweisbox"><p>${auswahl.size ? `Du übst gerade <b>${[...aktiv].map((k) => KONZEPT[k].name).join(", ")}</b> mit ${auswahl.size} Verben.
+      Neue Zeiten kommen dazu, sobald die bisherigen sitzen.` : "Wähle zuerst Verben aus (Bereich Verben), dann geht es los."}</p>
+      <div class="knoepfe"><button class="knopf haupt" data-aktion="ueben" ${auswahl.size ? "" : "disabled"}>Übung starten</button></div></div>
+      <div class="abschnitt">Dein Stand</div>`;
+  }
+  html += KONZEPTE.map((k) => {
+    const s = st[k.id];
+    const zeigeBalken = auswahl.size && s.status !== "neu";
+    return `<div class="zeile${detail?.id === k.id ? " aktiv" : ""}" data-konzept="${k.id}" role="button" tabindex="0">
+      <div class="text"><div class="haupt">${esc(k.name)}</div><div class="neben">${esc(k.de)}</div>
+      ${zeigeBalken ? `<div class="balken"><span style="width:${Math.round(s.anteil * 100)}%"></span></div>` : ""}</div>
+      ${auswahl.size ? `<span class="stand ${s.status}">${aktiv.has(k.id) && s.status === "neu" ? "jetzt dran" : STAND_TEXT[s.status]}</span>` : ""}</div>`;
+  }).join("");
+  l.innerHTML = html;
+}
+
+function einstellungenListe(l) {
+  const eintraege = [["darstellung", "Darstellung & Abfrage"], ["daten", "Daten & Backup"], ["info", "Über Pasito & Lizenzen"]];
+  l.innerHTML = eintraege.map(([id, name]) => `<div class="zeile${detail?.id === id ? " aktiv" : ""}" data-seite="${id}" role="button" tabindex="0">
+    <div class="text"><div class="haupt">${name}</div></div>${icon("chevron-right")}</div>`).join("");
+}
+
+async function listenKlick(e) {
+  const t = e.target;
+  const umschalten = t.closest("[data-umschalten]");
+  if (umschalten) return verbUmschalten(umschalten.dataset.umschalten);
+  const filter = t.closest("[data-filter]");
+  if (filter) { ansicht.filter = filter.dataset.filter; merken(); return liste(); }
+  const aktion = t.closest("[data-aktion]")?.dataset.aktion;
+  if (aktion === "grundwortschatz") return hinzufuegen(V.GRUNDWORTSCHATZ.filter((i) => !auswahl.has(i)));
+  if (aktion === "naechste") return hinzufuegen(V.alleVerben().filter((v) => !auswahl.has(v.i) && !v.eigen).slice(0, 10).map((v) => v.i));
+  if (aktion === "ueben") return melden("Der Trainer kommt im nächsten Schritt.");
+  const z = t.closest("[data-verb],[data-konzept],[data-seite]");
+  if (!z) return;
+  oeffnen(z.dataset.verb ? { art: "verb", id: z.dataset.verb } : z.dataset.konzept ? { art: "konzept", id: z.dataset.konzept } : { art: "seite", id: z.dataset.seite });
+}
+
+async function hinzufuegen(liste) {
+  if (!liste.length) return;
+  const seit = Date.now(), neu = liste.map((i) => ({ i, seit }));
+  await db.mehrereSchreiben("auswahl", neu);
+  for (const x of neu) auswahl.set(x.i, x);
+  melden(liste.length === 1 ? `${liste[0]} hinzugefügt` : `${liste.length} Verben hinzugefügt: ${liste.slice(0, 4).join(", ")}${liste.length > 4 ? " …" : ""}`);
+  liste_();
+}
+const liste_ = () => { liste(); if (detail) zeigen(); };
+
+async function verbUmschalten(i) {
+  if (auswahl.has(i)) {
+    // Lernstand bleibt erhalten: wer das Verb wieder hinzunimmt, macht dort weiter
+    await db.loeschen("auswahl", i);
+    auswahl.delete(i);
+    melden(`${i} entfernt`);
+    liste_();
+  } else await hinzufuegen([i]);
+}
+
+// ---------------------------------------------------------------- Inhalt (rechts bzw. darübergeschoben)
+function oeffnen(d) {
+  const war = !!detail;
+  detail = d;
+  if (!war && matchMedia("(max-width: 819.98px)").matches) history.pushState({ detail: true }, "");
+  zeigen();
+  liste();
+}
+
+function schliessen() {
+  if (history.state?.detail) history.back();
+  else { detail = null; zeigen(); liste(); }
+}
+
+function zeigen() {
+  document.body.classList.toggle("mit-detail", !!detail);
+  const i = $("#inhalt");
+  if (!detail) {
+    const leer = { verben: "Wähle links ein Verb, um alle Formen zu sehen.", nachschlagen: "Wähle links eine Zeit.", training: "Wähle links eine Zeit, um deinen Stand zu sehen.", einstellungen: "" };
+    i.innerHTML = `<div id="leer" class="grau">${leer[ansicht.bereich] ?? ""}</div>`;
+    if (ansicht.bereich === "einstellungen" && matchMedia("(min-width: 820px)").matches) { detail = { art: "seite", id: "darstellung" }; zeigen(); liste(); }
+    return;
+  }
+  const kopf = (titel, rechts = "") => `<div class="d-kopf"><button class="rund zurueck nur-schmal" data-aktion="zurueck" aria-label="Zurück">${icon("chevron-left")}</button><h2>${titel}</h2>${rechts}</div>`;
+  let html = "";
+  if (detail.art === "verb") html = verbSeite(detail.id, kopf);
+  else if (detail.art === "konzept") html = konzeptSeite(detail.id, kopf);
+  else html = einstellungsSeite(detail.id, kopf);
+  i.innerHTML = `<div class="rollen">${html}</div>`;
+  i.querySelector(".rollen").scrollTop = 0;
+}
+
+function formTabelle(i, konzept, unreg) {
+  const k = KONZEPT[konzept], f = V.formen(i)[konzept];
+  return `<table class="formen">${k.personen.map((p) => {
+    const x = konzept === "ger" ? f : f[p];
+    if (!x) return "";
+    const markiert = unreg.has(konzept === "ger" ? "ger" : `${konzept}|${p}`);
+    return `<tr><td>${konzept === "ger" ? "Gerundio" : esc(PERSONEN[p])}</td><td${markiert ? ' class="unr"' : ""}>${esc(x)}</td></tr>`;
+  }).join("")}</table>`;
+}
+
+function verbSeite(i, kopf) {
+  const v = V.verb(i);
+  if (!v) return kopf("Nicht gefunden");
+  const drin = auswahl.has(i), unreg = V.unregelmaessig(i), f = V.formen(i);
+  const st = drin ? staende() : null, aktiv = new Set(st ? aktiveKonzepte(st) : ["pres", "perf", "indef"]);
+  // Personalisiert: begonnene und gerade geübte Zeiten oben, der Rest unter „Weitere Zeiten“
+  const oben = KONZEPTE.filter((k) => aktiv.has(k.id) || (st && st[k.id].status !== "neu"));
+  const rest = KONZEPTE.filter((k) => !oben.includes(k));
+  const karte = (k) => `<div class="karte"><h3>${esc(k.name)}${st && st[k.id].status !== "neu" ? `<span class="stand ${st[k.id].status}">${STAND_TEXT[st[k.id].status]}</span>` : ""}</h3>
+    <div class="unter">${esc(k.de)}</div>${formTabelle(i, k.id, unreg)}</div>`;
+  return `${kopf(esc(i), `<button class="knopf${drin ? "" : " haupt"}" data-umschalten="${esc(i)}">${drin ? "Entfernen" : "Hinzufügen"}</button>`)}
+    <div class="d-inhalt">
+      <p class="angaben"><span><b>${esc(v.de)}</b></span></p>
+      <p class="angaben"><span>${esc(V.musterText(v))}</span><span>Gerundio <b class="${unreg.has("ger") ? "unr" : ""}">${esc(f.ger)}</b></span>
+        <span>Participio <b class="${unreg.has("part") ? "unr" : ""}">${esc(f.part)}</b></span>${v.r < 9999 ? `<span>Häufigkeit Nr. ${v.r}</span>` : ""}</p>
+      <div class="karten">${oben.map(karte).join("")}</div>
+      ${rest.length ? `<details class="weitere"><summary>Weitere Zeiten (${rest.length})</summary><div class="karten">${rest.map(karte).join("")}</div></details>` : ""}
+      ${unreg.size ? '<p class="legende"><span class="unr">Farbig</span> = weicht von der regelmäßigen Bildung ab.</p>' : ""}
+    </div>`;
+}
+
+function konzeptSeite(id, kopf) {
+  const k = KONZEPT[id];
+  const vorbilder = ["hablar", "comer", "vivir"];
+  const st = auswahl.size ? staende()[id] : null;
+  return `${kopf(esc(k.name), st && st.status !== "neu" ? `<span class="stand ${st.status}">${STAND_TEXT[st.status]}</span>` : "")}
+    <div class="d-inhalt">
+      <p><b>${esc(k.de)}</b></p>
+      ${st && st.gesamt ? `<p class="grau klein">Mit deinen Verben: ${st.gesamt} Formen, davon ${st.sicher} sicher (${Math.round(st.anteil * 100)} %), ${st.geuebt} schon geübt.</p>` : ""}
+      <p class="grau">Erklärung, Verwendung und Signalwörter folgen. Bis dahin die Bildung an den drei Vorbildern:</p>
+      <div class="karten">${vorbilder.map((i) => `<div class="karte"><h3>${i}</h3><div class="unter">${esc(V.verb(i).de)}</div>${formTabelle(i, id, new Set())}</div>`).join("")}</div>
+    </div>`;
+}
+
+function einstellungsSeite(id, kopf) {
+  const seg = (name, werte, aktuell) => `<div class="segment" data-einstellung="${name}">${werte.map(([w, t]) => `<button data-wert="${w}" class="${aktuell === w ? "an" : ""}">${t}</button>`).join("")}</div>`;
+  if (id === "darstellung") {
+    return `${kopf("Darstellung & Abfrage")}<div class="d-inhalt">
+      <div class="gruppe"><h3>Darstellung</h3>${seg("darstellung", [["auto", "Automatisch"], ["hell", "Hell"], ["dunkel", "Dunkel"]], ansicht.darstellung)}</div>
+      <div class="gruppe"><h3>Akzente beim Tippen</h3>${seg("akzente", [["streng", "Streng"], ["nachsichtig", "Nachsichtig"]], ansicht.akzente)}
+        <p class="grau klein">Nachsichtig: Eine Antwort ohne Akzent (hablo statt habló) zählt als richtig, der Akzent wird angezeigt. Streng: zählt als falsch.</p></div>
+      <div class="gruppe"><h3>So wird abgefragt</h3><p class="grau klein">Neue Formen zuerst als Auswahl aus vier Antworten, nach zwei richtigen
+        Antworten nur die Endung tippen, danach das ganze Wort. Eine Zeit gilt als „kann ich“, wenn 80 % ihrer Formen deiner Verben viermal
+        nacheinander richtig waren (über mehrere Tage, zuletzt ganz getippt). Ein Fehler schickt die Form zurück an den Anfang.</p></div></div>`;
+  }
+  if (id === "daten") {
+    return `${kopf("Daten & Backup")}<div class="d-inhalt">
+      <p>Deine Verben und dein Lernstand liegen nur in diesem Browser auf diesem Gerät. Es gibt kein Konto und keinen Server.</p>
+      <p class="grau">${auswahl.size} Verben ausgewählt, ${Object.keys(lernstand).length} Formen geübt.</p>
+      <p class="grau">Backup (Datei sichern und auf einem anderen Gerät einspielen) folgt.</p></div>`;
+  }
+  return `${kopf("Über Pasito")}<div class="d-inhalt">
+    <p><b>Pasito ${VERSION}</b> – Testversion. Spanische Verben nachschlagen und üben (Spanien, mit vosotros).</p>
+    <p>Datenschutz: Pasito lädt nichts von fremden Rechnern und schickt nichts weg. Alle Angaben bleiben auf diesem Gerät.</p>
+    <h3>Lizenzen</h3>
+    <p class="klein">Eigener Code: MIT-Lizenz.<br>
+    Verbformen: <a href="https://github.com/ghidinelli/fred-jehle-spanish-verbs" rel="noopener">Fred Jehle, Conjugated Spanish Verb Database</a>,
+    CC BY-NC-SA 3.0 – mit Korrekturen und Ergänzungen; die abgeleiteten Daten (verben.json) stehen unter derselben Lizenz. Darum ist Pasito nicht kommerziell.<br>
+    Häufigkeit der Verben berechnet aus <a href="https://github.com/hermitdave/FrequencyWords" rel="noopener">FrequencyWords</a> (Hermit Dave, OpenSubtitles), CC BY-SA 4.0.<br>
+    Symbole: <a href="https://pictogrammers.com" rel="noopener">Material Design Icons</a>, Apache-2.0.</p></div>`;
+}
+
+function inhaltKlick(e) {
+  const t = e.target;
+  if (t.closest('[data-aktion="zurueck"]')) return schliessen();
+  const u = t.closest("[data-umschalten]");
+  if (u) return verbUmschalten(u.dataset.umschalten);
+  const s = t.closest("[data-einstellung] button");
+  if (s) {
+    ansicht[s.parentElement.dataset.einstellung] = s.dataset.wert;
+    merken();
+    darstellungSetzen();
+    zeigen();
+  }
+}
+
+function darstellungSetzen() {
+  const d = ansicht.darstellung;
+  document.documentElement.dataset.thema = d === "dunkel" || (d === "auto" && matchMedia("(prefers-color-scheme: dark)").matches) ? "dunkel" : "hell";
+  document.querySelector('meta[name="theme-color"]').content = document.documentElement.dataset.thema === "dunkel" ? "#17120f" : "#f7f2ee";
+}
+
+// ---------------------------------------------------------------- Meldung, Updates
+let meldungZeit;
+function melden(text) {
+  const m = $("#meldung");
+  m.textContent = text;
+  m.hidden = false;
+  clearTimeout(meldungZeit);
+  meldungZeit = setTimeout(() => (m.hidden = true), 2600);
+}
+
+async function updatesEinrichten() {
+  const sw = navigator.serviceWorker, hatteSteuerung = !!sw.controller;
+  sw.addEventListener("controllerchange", () => { if (hatteSteuerung) location.reload(); });
+  try {
+    const reg = await sw.register("sw.js");
+    const pruefen = () => {
+      const neu = reg.waiting;
+      if (!neu || !hatteSteuerung) return;
+      const u = $("#update");
+      u.innerHTML = `<span>Neue Version von Pasito</span><button class="knopf haupt">Neu laden</button>`;
+      u.hidden = false;
+      u.querySelector("button").onclick = () => neu.postMessage("aktivieren");
+    };
+    pruefen();
+    reg.addEventListener("updatefound", () => reg.installing?.addEventListener("statechange", pruefen));
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) reg.update().catch(() => {}); });
+  } catch (e) { /* ohne Offline-Dienst geht es auch */ }
+  db.dauerhaft();
+}
+
+darstellungSetzen();
+start();

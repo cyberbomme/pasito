@@ -1,0 +1,73 @@
+# Pasito – Spanisch Schritt für Schritt
+
+Spanische Verben nachschlagen und üben. Statische Web-App ohne Server: Auswahl und Lernstand liegen in der Datenbank des Browsers,
+jeder Nutzer hat seine eigenen Daten auf seinem Gerät. Ohne Build-Werkzeug, ohne Fremdskripte, keine Verbindung zu fremden Rechnern.
+Aufbau und Gestaltung wie Frag Herbert (Bausteine, Datenbank mit schrittweisem Aufbau, Service Worker, Prüfskript), Farben „Terrakotta“.
+Spanisch aus Spanien (mit *vosotros*).
+
+| Datei | Aufgabe |
+|---|---|
+| `app.js`, `app.css` | Oberfläche: Verben, Nachschlagen, Training, Einstellungen |
+| `verben.js` | Verbdaten für die Oberfläche: Laden, Suche, Grundwortschatz, unregelmäßige Formen markieren |
+| `konjugation.js` | Konjugationsregeln (regelmäßig, Stammwechsel, Ableitungen, reflexiv, zusammengesetzte Zeiten) |
+| `konzepte.js` | Zeiten/Konzepte in Lernreihenfolge |
+| `lernen.js` | Leitner-Fächer, Art der Abfrage je Fach, Stand je Konzept, Übung zusammenstellen, Antwort prüfen |
+| `speicher.js` | IndexedDB |
+| `verben.json` | Verbformen (erzeugt mit `tools/verben.py`, nicht von Hand ändern) |
+| `sw.js` | Offline: alle App-Dateien samt `verben.json` |
+
+```bash
+tools/server.py        # http://localhost:8792/
+tools/pruefen.py       # Versionen, Vollständigkeit, Lizenzen, keine privaten Angaben, Logiktests
+tools/verben.py        # verben.json neu erzeugen (macOS: braucht JavaScriptCore), Bericht über Muster und Korrekturen
+```
+
+**Neue Version:** `VERSION` in `app.js` und `sw.js` erhöhen, die `?v=` der geänderten Dateien überall angleichen (auch in den `import`-Zeilen), `tools/pruefen.py`.
+
+**Veröffentlichen:** Push auf `main` → `.github/workflows/seite.yml` prüft mit `tools/pruefen.py` und stellt nur bei Erfolg die App-Dateien
+(ohne `tools/`) auf GitHub Pages. Einstellung im Repo: Settings → Pages → Source „GitHub Actions“.
+
+## Verbdaten
+
+Die App lädt nie etwas aus dem Netz nach: `tools/verben.py` erzeugt einmal `verben.json`, die mit der App ausgeliefert und offline gehalten wird.
+
+- **Quelle:** Fred Jehle, *Conjugated Spanish Verb Database* (637 Verben, `tools/quellen/jehle.csv`, CC BY-NC-SA 3.0).
+- **Ergänzungen** (`tools/ergaenzung.json`): fehlende Verben (haber von Hand, sonst nach Muster), Korrekturen, Liste fehlerhafter Jehle-Einträge.
+- **Deutsch** (`tools/deutsch.tsv`), **Häufigkeitsrang** aus FrequencyWords (Untertitel; geteilte Formen wie *fue* zählen halb, reflexive
+  Verben mit Grundverb 30 % davon). Der Rang bestimmt „+10 nächste wichtige Verben“.
+- **Gespeichert** werden nur einfache Zeiten, Gerundium, Partizip. Zusammengesetzte Zeiten, verneinter Imperativ und reflexive Stellung
+  bildet `konjugation.js` – geprüft gegen alle Jehle-Verben; wo Jehle falsch ist, ersetzt der Aufbau die Formen und listet sie.
+- **Muster** `m` je Verb: `""` regelmäßig, `ie`/`ue`/`i`/`ie-i`/`ue-u` Stammwechsel, `í`/`ú` (envío), `wie:tener` (obtener),
+  Zusatz `;part=…` (unregelmäßiges Partizip), `x` = nur aus Daten. Selbst angelegte Verben werden mit demselben Muster konjugiert.
+- Akzente nach RAE 2010 (crie, guie, hui, rio).
+
+## Lernen
+
+Abfrage = Verb × Zeit × Person. Leitner-System mit 5 Fächern (`lernen.js`): richtig → ein Fach weiter (wieder fällig nach 1/2/4/8/16
+Tagen), falsch → Fach 1 (noch einmal in derselben Übung).
+
+- **Art der Abfrage je Fach:** 1–2 Auswahl aus vier Formen · 3 Stamm steht da, nur die Endung tippen · 4–5 ganzes Wort tippen.
+- **Stand je Zeit** (nur berechnet, nie von Hand): *neu*, *lerne ich*, *kann ich* (≥ 80 % der Formen deiner Verben in Fach 5),
+  *wackelt* (war „kann ich“, > 20 % der sicheren Formen wieder gefallen). Neue Verben senken nur auf „lerne ich“.
+- **Lernreihenfolge** (`konzepte.js`): Presente, Gerundio, Perfecto, Indefinido, Imperfecto, Imperativo, Futuro, Condicional, … Die
+  nächste Zeit kommt dazu, sobald in allen begonnenen ≥ 60 % der Formen in Fach 3 oder höher liegen.
+- Der Nutzer wählt nur Verben aus (Grundwortschatz, „+10 nächste“, einzeln). Verzeichnis und Nachschlagen zeigen begonnene und
+  aktuelle Zeiten oben, den Rest unter „Weitere Zeiten“.
+
+## Datenformat
+
+Nutzer haben echte Lernstände im Browser. Jede neue Version muss Datenbank und Backups jeder früheren Version lesen können.
+
+- **Datenbank** (`speicher.js`, `FASSUNG`): Aufbau nur über neue Schritte `if (e.oldVersion < N)` ändern, bestehende nie anfassen.
+  Felder dürfen dazukommen; fehlende Felder bekommen beim Lesen einen Vorgabewert.
+- **Schlüssel des Lernstands** (`verb|zeit|person`) bleiben stabil; Zeit-IDs in `konzepte.js` nie umbenennen.
+
+## Stand und nächste Schritte
+
+0.1 (Testversion): Verbdaten, Konjugation, Lernlogik, Verzeichnis mit „Meine Verben“, Nachschlagen mit Bildung an hablar/comer/vivir,
+Stand-Übersicht. Als Nächstes: Trainer, Grammatiktexte, Backup, Browser-Tests, eigene Verben anlegen. Später: Vokabeltrainer, Abgleich
+zwischen Geräten.
+
+## Lizenz
+
+Eigener Code: [MIT](LICENSE). Verbdaten und weitere Bestandteile: [HINWEISE.md](HINWEISE.md); wegen der Jehle-Daten (CC BY-NC-SA) nicht kommerziell.

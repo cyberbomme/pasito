@@ -1,0 +1,119 @@
+/*
+ * Lernstand nach dem Leitner-System – ohne Oberfläche und ohne Speicher (beides in app.js / speicher.js), damit es prüfbar bleibt.
+ *
+ * Abfrage = Verb × Konzept × Person, Schlüssel "tener|indef|0". Jede Abfrage liegt in einem von 5 Fächern:
+ *   richtig → ein Fach weiter (höchstens 5), falsch → zurück in Fach 1. Neue Abfragen beginnen in Fach 1.
+ *   Wieder fällig nach FAELLIG_TAGE[fach] Tagen; falsch beantwortete kommen in derselben Übung noch einmal (nach 10 Minuten).
+ *
+ * Art der Abfrage je Fach (schnell lernen, wenig Tippfehler):
+ *   Fach 1–2   Auswahl aus 4 Formen (andere Person, andere Zeit, regelmäßig gebildete Fehlform)
+ *   Fach 3     Stamm steht da, nur die Endung tippen
+ *   Fach 4–5   ganzes Wort tippen
+ *
+ * Stand je Konzept (wird nie von Hand gesetzt):
+ *   neu        noch keine Abfrage beantwortet
+ *   lerne      wird geübt
+ *   kann       mind. 80 % der Abfragen deiner Verben in Fach 5 (= 4× nacheinander richtig über mehrere Tage, zuletzt ganz getippt)
+ *   wackelt    war schon „kann“, aber mehr als 20 % der einmal sicheren Abfragen sind wieder unter Fach 5 gefallen
+ * Neue Verben senken den Anteil nur auf „lerne“, nicht auf „wackelt“.
+ *
+ * Einführung: Der Trainer nimmt das nächste Konzept der Lernreihenfolge dazu, sobald in jedem begonnenen Konzept
+ * mind. 60 % der Abfragen in Fach 3 oder höher liegen.
+ */
+import { KONZEPTE, KONZEPT } from "./konzepte.js?v=1";
+
+export const FAELLIG_TAGE = [0, 1, 2, 4, 8, 16];
+export const SICHER = 5, KANN_ANTEIL = 0.8, WACKELT_ANTEIL = 0.2, WEITER_FACH = 3, WEITER_ANTEIL = 0.6;
+const TAG = 86400000, NOCHMAL = 10 * 60000;
+
+export const schluessel = (verb, konzept, person) => `${verb}|${konzept}|${person}`;
+
+/** Alle Abfragen für die gewählten Verben in einem Konzept. `formVorhanden(verb, konzept, person)` filtert fehlende Formen (llover). */
+export function abfragen(verben, konzept, formVorhanden = () => true) {
+  const k = KONZEPT[konzept], l = [];
+  for (const v of verben) for (const p of k.personen) if (formVorhanden(v, konzept, p)) l.push(schluessel(v, konzept, p));
+  return l;
+}
+
+/** Neuer Stand einer Abfrage nach einer Antwort. `e` = bisheriger Eintrag oder undefined. */
+export function beantworten(e, richtig, jetzt = Date.now()) {
+  const alt = e ?? { fach: 0, richtig: 0, falsch: 0, max: 0 };
+  const fach = richtig ? Math.min(5, Math.max(alt.fach, 1) + 1) : 1;
+  return {
+    ...alt, fach, max: Math.max(alt.max, fach),
+    richtig: alt.richtig + (richtig ? 1 : 0), falsch: alt.falsch + (richtig ? 0 : 1),
+    zuletzt: jetzt, faellig: richtig ? jetzt + FAELLIG_TAGE[fach] * TAG : jetzt + NOCHMAL,
+  };
+}
+
+/** Stand eines Konzepts. `stand` = { schluessel → Eintrag }, `liste` = abfragen(…) für dieses Konzept. */
+export function konzeptStand(liste, stand) {
+  const e = liste.map((s) => stand[s]).filter(Boolean);
+  const geuebt = e.filter((x) => x.fach > 0).length;
+  const sicher = e.filter((x) => x.fach >= SICHER).length;
+  const warSicher = e.filter((x) => x.max >= SICHER).length;
+  const gefallen = e.filter((x) => x.max >= SICHER && x.fach < SICHER).length;
+  const weit = e.filter((x) => x.fach >= WEITER_FACH).length;
+  const anteil = liste.length ? sicher / liste.length : 0;
+  let status = "neu";
+  if (geuebt) status = "lerne";
+  if (liste.length && anteil >= KANN_ANTEIL) status = "kann";
+  else if (warSicher && gefallen / warSicher > WACKELT_ANTEIL && warSicher >= liste.length * KANN_ANTEIL) status = "wackelt";
+  return { status, anteil, gesamt: liste.length, geuebt, sicher, weiter: liste.length ? weit / liste.length : 0 };
+}
+
+/** Welche Konzepte übt der Trainer gerade? Alle begonnenen und, wenn diese gefestigt sind, das nächste der Lernreihenfolge. */
+export function aktiveKonzepte(staende) {
+  const begonnen = KONZEPTE.filter((k) => staende[k.id] && staende[k.id].status !== "neu").map((k) => k.id);
+  const gefestigt = begonnen.every((id) => staende[id].weiter >= WEITER_ANTEIL || staende[id].status === "kann");
+  const naechstes = KONZEPTE.find((k) => !begonnen.includes(k.id));
+  return gefestigt && naechstes ? [...begonnen, naechstes.id] : begonnen.length ? begonnen : [KONZEPTE[0].id];
+}
+
+/**
+ * Stellt eine Übung zusammen: zuerst Fälliges (am längsten fällig zuerst), dann höchstens `neue` neue Abfragen
+ * (ältestes Konzept zuerst, Verben nach Häufigkeit in der Reihenfolge von `liste`).
+ */
+export function uebung(listen, stand, { jetzt = Date.now(), groesse = 20, neue = 6 } = {}) {
+  const alle = Object.values(listen).flat();
+  const faellig = alle.filter((s) => stand[s] && stand[s].faellig <= jetzt).sort((a, b) => stand[a].faellig - stand[b].faellig);
+  const neu = alle.filter((s) => !stand[s]);
+  const alt = faellig.slice(0, groesse - Math.min(neue, neu.length));
+  return [...alt, ...neu.slice(0, Math.min(neue, groesse - alt.length))];
+}
+
+/** Wie wird abgefragt? "auswahl" | "endung" | "tippen" */
+export const abfrageArt = (e) => (!e || e.fach <= 2 ? "auswahl" : e.fach === 3 ? "endung" : "tippen");
+
+/**
+ * Teilt eine Form für „nur die Endung tippen“: { vorgabe: "me levant", rest: "o" }. `endung` = regelmäßige Endung der Zeit
+ * (konjugation.js regelEndung). Endet die Form nicht darauf (soy, fui), wird ganz getippt → null.
+ */
+export function teilen(form, endung) {
+  if (!endung || !form.endsWith(endung) || form.length <= endung.length) return null;
+  return { vorgabe: form.slice(0, -endung.length), rest: endung };
+}
+
+/**
+ * Vier Antworten für die Auswahl: die richtige und drei Verwechslungen. `kandidaten` in der Reihenfolge, in der sie
+ * bevorzugt werden (z. B. regelmäßige Fehlform, andere Personen derselben Zeit, dieselbe Person in anderen Zeiten).
+ * `zufall` austauschbar für Tests.
+ */
+export function auswahl(richtig, kandidaten, zufall = Math.random) {
+  const falsch = [];
+  for (const k of kandidaten) if (k && k !== richtig && !falsch.includes(k) && falsch.length < 3) falsch.push(k);
+  const l = [richtig, ...falsch];
+  for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(zufall() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; }
+  return l;
+}
+
+/** Vergleicht eine Eingabe mit der richtigen Form. `akzente`: "streng" oder "nachsichtig" (fehlender Akzent = richtig mit Hinweis). */
+export function pruefen(eingabe, form, akzente = "streng") {
+  const n = (s) => s.trim().toLowerCase().replace(/\s+/g, " ");
+  const ohne = (s) => n(s).normalize("NFD").replace(/[́̈]/g, "").normalize("NFC");
+  // mehrere richtige Formen möglich (z. B. „imprimido, impreso“)
+  const formen = form.split(",").map((x) => x.trim()).filter(Boolean);
+  if (formen.some((f) => n(f) === n(eingabe))) return { richtig: true };
+  if (formen.some((f) => ohne(f) === ohne(eingabe))) return { richtig: akzente === "nachsichtig", akzent: true };
+  return { richtig: false };
+}

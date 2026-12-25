@@ -1,0 +1,95 @@
+// Tests für konjugation.js und lernen.js. Läuft mit JavaScriptCore (macOS: tools/pruefen.py) oder Node (CI): node tools/test_logik.mjs
+import { anhaengen, vorsilbe, regeln, konjugieren, betonung, regelEndung } from "../konjugation.js";
+import { beantworten, konzeptStand, aktiveKonzepte, uebung, pruefen, abfragen, schluessel, abfrageArt, teilen, auswahl } from "../lernen.js";
+
+const aus = globalThis.print ?? console.log;
+let fehler = 0, n = 0;
+const gleich = (ist, soll, was) => {
+  n++;
+  if (JSON.stringify(ist) !== JSON.stringify(soll)) { fehler++; aus(`✗ ${was}: ${JSON.stringify(ist)} ≠ ${JSON.stringify(soll)}`); }
+};
+
+// Betonung und Anhängen
+gleich(betonung("levanta"), 1, "betonung levanta");
+gleich(["levanta", "levante", "levantemos", "levantad", "levanten"].map((f, i) => anhaengen(f, ["te", "se", "nos", "os", "se"][i])),
+  ["levántate", "levántese", "levantémonos", "levantaos", "levántense"], "Imperativ reflexiv");
+gleich(anhaengen("vestid", "os"), "vestíos", "vestíos");
+gleich(anhaengen("id", "os"), "idos", "idos");
+gleich(anhaengen("pon", "te"), "ponte", "ponte");
+gleich(anhaengen("envía", "me"), "envíame", "envíame");
+gleich(anhaengen("dé", "me"), "deme", "deme");
+gleich(anhaengen("cuida", "te"), "cuídate", "cuídate");
+gleich(anhaengen("levantando", "se"), "levantándose", "Gerundium reflexiv");
+gleich(["ten", "tengo", "vi", "vio", "sal"].map((f) => vorsilbe(f === "vi" || f === "vio" ? "pre" : f === "sal" ? "sobre" : "ob", f)),
+  ["obtén", "obtengo", "preví", "previó", "sobresal"], "Vorsilben");
+
+// Regeln
+const r = (inf, m, z) => regeln(inf, m)[z];
+gleich(r("pensar", "ie", "pres"), ["pienso", "piensas", "piensa", "pensamos", "pensáis", "piensan"], "pensar");
+gleich(r("dormir", "ue-u", "indef"), ["dormí", "dormiste", "durmió", "dormimos", "dormisteis", "durmieron"], "dormir");
+gleich(r("pedir", "i", "sp"), ["pida", "pidas", "pida", "pidamos", "pidáis", "pidan"], "pedir");
+gleich(r("jugar", "ue", "sp"), ["juegue", "juegues", "juegue", "juguemos", "juguéis", "jueguen"], "jugar");
+gleich(r("oler", "ue", "pres")[0], "huelo", "huelo");
+gleich(r("conocer", "", "pres")[0], "conozco", "conozco");
+gleich(r("vencer", "", "pres")[0], "venzo", "venzo");
+gleich(r("elegir", "i", "pres")[0], "elijo", "elijo");
+gleich(r("seguir", "i", "pres")[0], "sigo", "sigo");
+gleich(r("averiguar", "", "indef")[0], "averigüé", "averigüé");
+gleich(r("leer", "", "si")[3], "leyéramos", "leyéramos");
+gleich(r("construir", "", "pres"), ["construyo", "construyes", "construye", "construimos", "construís", "construyen"], "construir");
+gleich(r("enviar", "í", "pres")[0], "envío", "envío");
+gleich(r("guiar", "í", "indef")[0], "guie", "guie (RAE 2010)");
+gleich(r("conducir", "", "indef")[2], "condujo", "condujo");
+gleich(r("gruñir", "", "ger"), "gruñendo", "gruñendo");
+gleich(konjugieren("devolver", "ue;part=devuelto", Object.fromEntries(["pres", "impf", "fut", "cond", "sp", "si"].map((z) => [z, Array(6).fill("he")]))).perf[0], "he devuelto", "Partizip im Muster");
+
+// Lernen
+const t0 = 1e12, TAG = 86400000;
+let e = beantworten(undefined, true, t0);
+gleich([e.fach, e.faellig - t0], [2, 2 * TAG], "neu, richtig → Fach 2");
+e = beantworten(e, true, t0); e = beantworten(e, true, t0);
+gleich(e.fach, 4, "3× richtig → Fach 4");
+gleich(beantworten(e, false, t0).fach, 1, "falsch → Fach 1");
+gleich(beantworten(e, false, t0).max, 4, "max bleibt");
+gleich(pruefen(" Levántate ", "levántate"), { richtig: true }, "Eingabe normalisiert");
+gleich(pruefen("levantate", "levántate"), { richtig: false, akzent: true }, "Akzent streng");
+gleich(pruefen("levantate", "levántate", "nachsichtig"), { richtig: true, akzent: true }, "Akzent nachsichtig");
+gleich(pruefen("impreso", "imprimido, impreso"), { richtig: true }, "zwei Formen");
+
+const liste = abfragen(["ser", "tener"], "pres");
+gleich(liste.length, 12, "Abfragen");
+const stand = {};
+gleich(konzeptStand(liste, stand).status, "neu", "Stand neu");
+for (const s of liste.slice(0, 3)) stand[s] = beantworten(undefined, true, t0);
+gleich(konzeptStand(liste, stand).status, "lerne", "Stand lerne");
+for (const s of liste) stand[s] = { fach: 5, max: 5 };
+gleich(konzeptStand(liste, stand).status, "kann", "Stand kann");
+for (const s of liste.slice(0, 4)) stand[s] = { fach: 1, max: 5 };
+gleich(konzeptStand(liste, stand).status, "wackelt", "Stand wackelt");
+const mehr = abfragen(["ser", "tener", "ir", "dar"], "pres");
+for (const s of liste) stand[s] = { fach: 5, max: 5 };
+gleich(konzeptStand(mehr, stand).status, "lerne", "neue Verben → lerne, nicht wackelt");
+
+gleich(aktiveKonzepte({}), ["pres"], "Start mit Presente");
+gleich(aktiveKonzepte({ pres: { status: "lerne", weiter: 0.3 } }), ["pres"], "Presente noch nicht gefestigt");
+gleich(aktiveKonzepte({ pres: { status: "lerne", weiter: 0.7 } }), ["pres", "ger"], "nächstes Konzept");
+
+const st = { [schluessel("ser", "pres", 0)]: { fach: 2, faellig: t0 - 5 }, [schluessel("ser", "pres", 1)]: { fach: 2, faellig: t0 + TAG } };
+const u = uebung({ pres: abfragen(["ser"], "pres") }, st, { jetzt: t0, groesse: 5, neue: 3 });
+gleich(u, ["ser|pres|0", "ser|pres|2", "ser|pres|3", "ser|pres|4"], "Übung: fällig, dann neu (max. 3)");
+
+// Art der Abfrage
+gleich([undefined, { fach: 1 }, { fach: 2 }, { fach: 3 }, { fach: 4 }, { fach: 5 }].map(abfrageArt),
+  ["auswahl", "auswahl", "auswahl", "endung", "tippen", "tippen"], "Abfrageart je Fach");
+gleich(teilen("me levanto", regelEndung("levantarse", "pres", 0)), { vorgabe: "me levant", rest: "o" }, "Endung reflexiv");
+gleich(teilen("he hablado", regelEndung("hablar", "perf", 0)), { vorgabe: "he habl", rest: "ado" }, "Endung Perfekt");
+gleich(teilen("hablaré", regelEndung("hablar", "fut", 0)), { vorgabe: "hablar", rest: "é" }, "Endung Futur");
+gleich(teilen("no comas", regelEndung("comer", "imp_neg", 1)), { vorgabe: "no com", rest: "as" }, "Endung verneinter Imperativ");
+gleich(teilen("comed", regelEndung("comer", "imp", 4)), { vorgabe: "come", rest: "d" }, "Endung Imperativ vosotros");
+gleich(teilen("soy", regelEndung("ser", "pres", 0)), null, "unregelmäßig → ganz tippen");
+const a = auswahl("tuve", ["tení", "tuviste", "tuve", "tuviste", "tengo"], () => 0);
+gleich([a.length, a.includes("tuve"), new Set(a).size], [4, true, 4], "Auswahl: 4 verschiedene inkl. richtiger");
+
+aus(fehler ? `${fehler} von ${n} Tests fehlgeschlagen` : `${n} Tests ok`);
+if (fehler && globalThis.process) process.exit(1);
+if (fehler) throw new Error("Tests fehlgeschlagen");

@@ -1,0 +1,42 @@
+<!doctype html>
+<!-- Pasito – Spanisch Schritt für Schritt. Statische Seite, alle Daten lokal im Browser, keine Verbindung zu fremden Rechnern. -->
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Pasito</title>
+  <meta name="description" content="Spanische Verben nachschlagen und üben. Alle Daten bleiben auf deinem Gerät.">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="theme-color" content="#f7f2ee">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Pasito">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-180.png?v=1">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="app.css?v=1">
+  <script src="thema.js?v=1"></script>
+</head>
+<body>
+  <main id="app">
+    <aside id="spalte">
+      <header id="kopf">
+        <div class="titelzeile"><h1 id="titel">Verben</h1><span id="zusatz"></span></div>
+        <label class="suchfeld" id="suchzeile"><span id="suchsymbol"></span><input id="suche" type="search" placeholder="Verb suchen – spanisch oder deutsch" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"></label>
+        <div id="schalter"></div>
+      </header>
+      <div id="rollen">
+        <div id="update" hidden></div>
+        <div id="liste"></div>
+      </div>
+    </aside>
+    <section id="inhalt"><div id="leer" class="grau"></div></section>
+  </main>
+  <nav id="navi" aria-label="Bereiche"></nav>
+  <div id="meldung" role="status" hidden></div>
+  <script type="module" src="app.js?v=1"></script>
+</body>
+</html>
