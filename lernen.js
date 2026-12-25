@@ -24,7 +24,7 @@
  * falsche → Fach 1, alle übrigen Formen der Zeit → Fach 4, verteilt über die nächsten 1–8 Tage zur Bestätigung.
  * Nicht bestanden: nur die getesteten zählen (richtig → Fach 4, falsch → Fach 1).
  */
-import { KONZEPTE, KONZEPT } from "./konzepte.js?v=11";
+import { KONZEPTE, KONZEPT } from "./konzepte.js?v=12";
 
 export const FAELLIG_TAGE = [0, 1, 2, 4, 8, 16];
 export const SICHER = 5, KANN_ANTEIL = 0.8, WACKELT_ANTEIL = 0.2, WEITER_FACH = 3, WEITER_ANTEIL = 0.6;
@@ -172,6 +172,26 @@ export function einstufen(liste, antworten, stand, { jetzt = Date.now(), zufall 
   for (const [s, ok] of antworten) setzen(s, ok ? (bestanden ? 5 : 4) : 1, ok, ok ? FAELLIG_TAGE[bestanden ? 5 : 4] : NOCHMAL / TAG);
   if (bestanden) for (const s of liste) if (!antworten.has(s) && !(stand[s]?.fach >= 4)) setzen(s, 4, null, 1 + Math.floor(zufall() * 8));
   return { bestanden, richtig, gesamt, neu };
+}
+
+export const FRISCH_VERBEN = 5, FRISCH_ANTEIL_VERBEN = 0.6, FRISCH_ANTEIL_ZEIT = 0.4, FRISCH_MIN = 10, FRISCH_OFFEN = 12;
+
+/**
+ * „Frischer Wind“ nach einer Übung:
+ *   verben  neue Verben vorschlagen, wenn mind. 60 % der geübten Formen (aktive Zeiten) in Fach 3+ liegen
+ *           oder weniger als eine Übung voll neue Formen übrig ist (ab 10 geübten Formen)
+ *   zeit    die nächste Zeit der Lernreihenfolge vorschlagen, wenn alle begonnenen schon zu 40 % in Fach 3+ liegen
+ *           (die Automatik nimmt sie erst bei 60 % dazu)
+ * listen = { zeit: [Schlüssel …] } der aktiven Zeiten mit den gewählten Verben.
+ */
+export function vorschlaege(listen, stand, staende, aktiv) {
+  const alle = Object.values(listen).flat(), geuebt = alle.filter((s) => stand[s]);
+  const weit = geuebt.filter((s) => stand[s].fach >= WEITER_FACH).length, offen = alle.length - geuebt.length;
+  const verben = geuebt.length >= FRISCH_MIN && (weit / geuebt.length >= FRISCH_ANTEIL_VERBEN || offen < FRISCH_OFFEN);
+  const begonnen = aktiv.filter((id) => staende[id] && staende[id].status !== "neu");
+  const naechste = KONZEPTE.find((k) => !aktiv.includes(k.id));
+  const zeit = naechste && begonnen.length && begonnen.every((id) => staende[id].weiter >= FRISCH_ANTEIL_ZEIT || staende[id].status === "kann") ? naechste.id : null;
+  return { verben, zeit };
 }
 
 /** Wie wird abgefragt? "auswahl" | "endung" | "tippen" */

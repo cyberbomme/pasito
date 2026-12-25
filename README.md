@@ -76,6 +76,15 @@ Tagen), falsch → Fach 1 (noch einmal in derselben Übung).
 
 ## Trainer
 
+**Eine Übung zur Zeit** (`app.js` `starten`, Quelle plan/trotzdem/verb/zeit/einstufung): Jede Übung läuft im Tab Training, egal wo
+gestartet. Läuft schon eine, zeigen Verb- und Zeitseite statt des Startknopfs einen Hinweis mit Fortschritt, „Zur Übung“ und
+„Beenden und … starten“ (bisherige Antworten sind gespeichert); der Tab Training zeigt „Läuft: …“ mit „Zur Übung“ / „Beenden“.
+**Gezielt je Zeit** (Nachschlagen → Zeit → „… gezielt üben“): Formen der gewählten Verben in dieser Zeit, Schwächen zuerst
+(`lernen.verbUebung`), gewertet wie die gezielte Verbübung (`lernen.zusaetzlich`).
+**Frischer Wind** (`lernen.vorschlaege`): nach jeder Übung (nicht Einstufung) Vorschlag der nächsten 5 Verben nach Häufigkeit, wenn
+≥ 60 % der geübten Formen in Fach 3+ liegen oder kaum Neues übrig ist; Vorschlag der nächsten Zeit, wenn alle begonnenen ≥ 40 % in Fach 3+
+liegen (Automatik erst bei 60 %). Ein Tipp nimmt auf.
+
 `trainer.js`: Übung mit bis zu 20 Abfragen (`lernen.uebung`: Fälliges zuerst, dann bis zu 12 neue, reihum aus den Zeiten, die neueste
 zuerst), gemischt, gleiche Verben nicht direkt hintereinander. Jede Antwort wird sofort gespeichert. Falsche Abfragen kommen am Ende
 noch einmal (höchstens zweimal). Auswahl: richtige Form + drei Verwechslungen (regelmäßig gebildete Fehlform, andere Person, andere Zeit).
@@ -128,7 +137,7 @@ Nutzer haben echte Lernstände im Browser. Jede neue Version muss Datenbank und 
 
 ## Stand und nächste Schritte
 
-0.9 (Testversion): Kennzeichen je Zeit, Verweise mit Zurück. 0.8: Sicherung, Zeiten von Hand. Gezielte Übung je Verb. Lernstand und Fehlerhistorie je Verb, weniger Klicks, Tastatur bleibt offen. Grammatiktexte, Beispielsätze im Trainer, Trainer als Lückentext, Einstufung. Verbdaten, Konjugation, Lernlogik, Verzeichnis mit „Meine Verben“, Nachschlagen mit Bildung an hablar/comer/vivir,
+0.10 (Testversion): Eine Übung zur Zeit, gezielt je Zeit, Frischer Wind. 0.9: Kennzeichen je Zeit, Verweise mit Zurück. 0.8: Sicherung, Zeiten von Hand. Gezielte Übung je Verb. Lernstand und Fehlerhistorie je Verb, weniger Klicks, Tastatur bleibt offen. Grammatiktexte, Beispielsätze im Trainer, Trainer als Lückentext, Einstufung. Verbdaten, Konjugation, Lernlogik, Verzeichnis mit „Meine Verben“, Nachschlagen mit Bildung an hablar/comer/vivir,
 Trainer mit Stand-Übersicht. Als Nächstes: Beispielsätze für weitere Verben, Browser-Tests im Repo, eigene Verben anlegen. Später: Vokabeltrainer, Abgleich
 zwischen Geräten.
 

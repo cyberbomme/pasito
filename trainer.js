@@ -6,13 +6,13 @@
  * Einstufung (`einstufung: true`): immer ganz tippen, nichts wird je Antwort gespeichert, keine Wiederholung – app.js wertet
  * am Ende mit lernen.einstufen aus.
  */
-import { icon } from "./icons.js?v=11";
-import * as V from "./verben.js?v=11";
-import { KONZEPT, PERSONEN, kurzText } from "./konzepte.js?v=11";
-import { abfrageArt, auswahl, teilen, pruefen, beantworten, zusaetzlich } from "./lernen.js?v=11";
-import { regelEndung } from "./konjugation.js?v=11";
-import { beispiel } from "./beispiele.js?v=11";
-import { symbol, farbe, verweis } from "./zeichen.js?v=11";
+import { icon } from "./icons.js?v=12";
+import * as V from "./verben.js?v=12";
+import { KONZEPT, PERSONEN, kurzText } from "./konzepte.js?v=12";
+import { abfrageArt, auswahl, teilen, pruefen, beantworten, zusaetzlich } from "./lernen.js?v=12";
+import { regelEndung } from "./konjugation.js?v=12";
+import { beispiel } from "./beispiele.js?v=12";
+import { symbol, farbe, verweis } from "./zeichen.js?v=12";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const AKZENTE = ["á", "é", "í", "ó", "ú", "ñ", "ü"];
@@ -80,6 +80,11 @@ export class Uebung {
     removeEventListener("keydown", this.tasten);
     clearTimeout(this.weiterZeit);
     if (document.activeElement === halterFeld) halterFeld.blur();
+  }
+
+  /** Fortschritt für Hinweise: beantwortet / insgesamt (inkl. Wiederholungen). */
+  stand() {
+    return { fertig: this.n, gesamt: this.n + this.warteschlange.length + (this.aktuell && !this.aktuell.antwort ? 1 : 0) };
   }
 
   /** Wird als Nächstes getippt (Endung oder ganzes Wort)? */

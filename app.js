@@ -3,17 +3,17 @@
  * Links (Mac) bzw. zuerst (iPhone) die Liste, rechts bzw. darübergeschoben der Inhalt. Zustand der Ansicht in localStorage
  * („pasito-ansicht“), Daten in IndexedDB (speicher.js).
  */
-import { icon } from "./icons.js?v=11";
-import * as db from "./speicher.js?v=11";
-import * as V from "./verben.js?v=11";
-import { KONZEPTE, KONZEPT, PERSONEN, kurzText } from "./konzepte.js?v=11";
-import { abfragen, konzeptStand, aktiveKonzepte as aktiveKonzepteAlle, uebung, mischen, schluessel, verbUebung, einstufungsFragen, einstufen, EINSTUFUNG_FRAGEN, EINSTUFUNG_GRENZE } from "./lernen.js?v=11";
-import { Uebung } from "./trainer.js?v=11";
-import { ZEITEN, THEMEN } from "./grammatik.js?v=11";
-import * as B from "./backup.js?v=11";
-import { symbol, farbe, verweis } from "./zeichen.js?v=11";
+import { icon } from "./icons.js?v=12";
+import * as db from "./speicher.js?v=12";
+import * as V from "./verben.js?v=12";
+import { KONZEPTE, KONZEPT, PERSONEN, kurzText } from "./konzepte.js?v=12";
+import { abfragen, konzeptStand, aktiveKonzepte as aktiveKonzepteAlle, vorschlaege, FRISCH_VERBEN, uebung, mischen, schluessel, verbUebung, einstufungsFragen, einstufen, EINSTUFUNG_FRAGEN, EINSTUFUNG_GRENZE } from "./lernen.js?v=12";
+import { Uebung } from "./trainer.js?v=12";
+import { ZEITEN, THEMEN } from "./grammatik.js?v=12";
+import * as B from "./backup.js?v=12";
+import { symbol, farbe, verweis } from "./zeichen.js?v=12";
 
-const VERSION = "0.9.0";
+const VERSION = "0.10.0";
 
 // ---------------------------------------------------------------- Fehler festhalten (Einstellungen → Daten & Backup → Diagnose)
 const FEHLER = "pasito-fehler";
@@ -180,17 +180,20 @@ function verbListe(l) {
   l.innerHTML = html;
 }
 
-function konzeptListe(l, training) {
+function konzeptListe(l, imTraining) {
   const st = staende(), aktiv = new Set(aktiveKonzepte(st));
   let html = "";
-  if (training) {
+  if (imTraining) {
     const { faellig, neu, naechste } = heute();
     const was = faellig || neu ? `Heute: <b>${faellig}</b> fällig${neu ? `, bis zu <b>${Math.min(neu, 12)}</b> neue` : ""}.`
       : `Alles erledigt.${naechste ? ` Nächste Wiederholung ${naechste}.` : ""}`;
     html += `<div class="hinweisbox"><p>${auswahl.size ? `Du übst <b>${[...aktiv].map((k) => KONZEPT[k].name).join(", ")}</b> mit ${auswahl.size} Verben. ${was}` :
       "Wähle zuerst Verben aus (Bereich Verben), dann geht es los."}</p>
-      <div class="knoepfe">${faellig || neu ? `<button class="knopf haupt" data-aktion="ueben" ${auswahl.size ? "" : "disabled"}>Übung starten</button>`
-        : `<button class="knopf haupt" data-aktion="trotzdem" ${Object.keys(lernstand).length ? "" : "disabled"}>Trotzdem üben</button>`}</div>
+      <div class="knoepfe">${training ? (() => { const { fertig, gesamt } = training.uebung.stand();
+          return `</div><p><b>Läuft: ${esc(training.titel)}</b> · ${fertig} von ${gesamt}</p><div class="knoepfe"><button class="knopf haupt" data-aktion="zur-uebung">Zur Übung</button>
+          <button class="knopf" data-aktion="uebung-beenden">Beenden</button>`; })()
+        : !auswahl.size ? "" : faellig || neu ? `<button class="knopf haupt" data-starten="plan">Übung starten</button>`
+        : `<button class="knopf haupt" data-starten="trotzdem" ${Object.keys(lernstand).length ? "" : "disabled"}>Trotzdem üben</button>`}</div>
       <p class="klein" style="margin:10px 0 0">Neue Zeiten kommen von selbst dazu, sobald die bisherigen sitzen – oder du nimmst eine Zeit unten selbst dazu.${auswahl.size ?
         " Kannst du eine Zeit schon? Tippe sie unten an und mach die Einstufung." : ""}</p></div>
       <div class="abschnitt">Dein Stand</div>`;
@@ -203,7 +206,7 @@ function konzeptListe(l, training) {
       ${zeigeBalken ? `<div class="balken"><span style="width:${Math.round(s.anteil * 100)}%"></span></div>` : ""}</div>
       ${auswahl.size ? `<span class="stand ${s.status}">${aktiv.has(k.id) && s.status === "neu" ? "jetzt dran" : STAND_TEXT[s.status]}</span>` : ""}</div>`;
   }).join("");
-  if (!training) {
+  if (!imTraining) {
     html += `<div class="abschnitt">Themen</div>` + THEMEN.map((t) => `<div class="zeile${detail?.id === t.id ? " aktiv" : ""}" data-thema="${t.id}" role="button" tabindex="0">
       <div class="text"><div class="haupt">${esc(t.name)}</div><div class="neben">${esc(kurzText(t))}</div></div>${icon("chevron-right")}</div>`).join("");
   }
@@ -225,7 +228,10 @@ async function listenKlick(e) {
   const aktion = t.closest("[data-aktion]")?.dataset.aktion;
   if (aktion === "grundwortschatz") return hinzufuegen(V.GRUNDWORTSCHATZ.filter((i) => !auswahl.has(i)));
   if (aktion === "naechste") return hinzufuegen(V.alleVerben().filter((v) => !auswahl.has(v.i) && !v.eigen).slice(0, 10).map((v) => v.i));
-  if (aktion === "ueben" || aktion === "trotzdem") return uebungStarten(aktion === "trotzdem");
+  if (aktion === "zur-uebung") return zurUebung();
+  if (aktion === "uebung-beenden") return training && uebungEnde(training.uebung.ergebnis());
+  const st_ = t.closest("[data-starten]");
+  if (st_) return starten(quelleLesen(st_.dataset.starten), !!st_.dataset.erzwingen);
   const z = t.closest("[data-verb],[data-konzept],[data-thema],[data-seite]");
   if (!z) return;
   const d = z.dataset;
@@ -383,8 +389,8 @@ function verbSeite(i, kopf) {
       <p class="angaben"><span><b>${esc(v.de)}</b></span></p>
       <p class="angaben"><span>${esc(V.musterText(v)).replace(/^wie (\S+)/, (m, x) => `wie ${verbLk(x)}`)}</span><span>Gerundio <b class="${unreg.has("ger") ? "unr" : ""}">${esc(f.ger)}</b></span>
         <span>Participio <b class="${unreg.has("part") ? "unr" : ""}">${esc(f.part)}</b></span>${v.r < 9999 ? `<span>Häufigkeit Nr. ${v.r}</span>` : ""}</p>
-      ${drin ? `<div class="knoepfe" style="margin-bottom:16px"><button class="knopf haupt" data-verbueben="${esc(i)}">${esc(i)} gezielt üben</button>
-        <span class="grau klein" style="align-self:center">${verbZeiten(st ?? staende()).map((k) => KONZEPT[k].name).join(", ")} · Schwächen zuerst</span></div>` : ""}
+      ${drin ? (training ? startKnopf(`verb:${i}`, `${i} gezielt üben`) : `<div class="knoepfe" style="margin-bottom:16px">${startKnopf(`verb:${i}`, `${i} gezielt üben`)}
+        <span class="grau klein" style="align-self:center">${verbZeiten(st ?? staende()).map((k) => KONZEPT[k].name).join(", ")} · Schwächen zuerst</span></div>`) : ""}
       ${drin ? verbLernstand(i) : ""}
       <div class="karten">${oben.map(karte).join("")}</div>
       ${rest.length ? `<details class="weitere"><summary>Weitere Zeiten (${rest.length})</summary><div class="karten">${rest.map(karte).join("")}</div></details>` : ""}
@@ -401,6 +407,8 @@ function konzeptSeite(id, kopf) {
       <p class="kurz"><b>${esc(k.de)}</b> · ${esc(k.wozu)} · <i>${esc(k.bsp)}</i></p>
       ${st && st.gesamt ? `<p class="grau klein">Mit deinen Verben: ${st.gesamt} Formen, davon ${st.sicher} sicher (${Math.round(st.anteil * 100)} %), ${st.geuebt} schon geübt.</p>` : ""}
       ${trainingsBox(k, st)}
+      ${st && st.gesamt ? (training ? startKnopf(`zeit:${id}`, `${k.name} gezielt üben`) : `<div class="knoepfe" style="margin-bottom:14px">${startKnopf(`zeit:${id}`, `${k.name} gezielt üben`)}
+        <span class="grau klein" style="align-self:center">${st.gesamt} Formen deiner Verben · Schwächen zuerst</span></div>`) : ""}
       ${ansicht.bereich === "training" ? einstufungsBox(k, st) : ""}
       ${grammatikText(ZEITEN[id], `<div class="karten">${vorbilder.map((i) => `<div class="karte"><h3>${verbLk(i)}</h3><div class="unter">${esc(V.verb(i).de)}</div>${formTabelle(i, id, new Set())}</div>`).join("")}</div>`, `zeit:${id}`)}
       ${ansicht.bereich !== "training" ? einstufungsBox(k, st) : ""}
@@ -428,7 +436,7 @@ function einstufungsBox(k, st) {
   if (!st || !st.gesamt || st.status === "kann") return "";
   return `<div class="hinweisbox"><p><b>Kannst du ${esc(k.name)} schon?</b> Mach die Einstufung: ${EINSTUFUNG_FRAGEN} Formen
     deiner Verben ganz tippen. Ab ${Math.round(EINSTUFUNG_FRAGEN * EINSTUFUNG_GRENZE)} richtigen rücken alle Formen dieser Zeit vor und kommen
-    in den nächsten Tagen nur noch zur Bestätigung.</p><div class="knoepfe"><button class="knopf haupt" data-einstufung="${k.id}">Einstufung starten</button></div></div>`;
+    in den nächsten Tagen nur noch zur Bestätigung.</p>${training ? "" : `<div class="knoepfe">${startKnopf(`einstufung:${k.id}`, "Einstufung starten")}</div>`}</div>`;
 }
 
 /** Namen von Zeiten und Themen, wie sie in Texten vorkommen („Indefinido“, „Subjuntivo presente“) → Verweisziel. */
@@ -514,17 +522,23 @@ function inhaltKlick(e) {
   const t = e.target;
   if (t.closest('[data-aktion="zurueck"]')) return schliessen();
   if (t.closest('[data-aktion="zurueck-verweis"]')) return history.state?.verweis ? history.back() : zurueckVerweis();
-  if (t.closest('[data-aktion="nochmal"]')) return uebungStarten(false, ergebnis?.verb ?? null);
-  const vu = t.closest("[data-verbueben]");
-  if (vu) return uebungStarten(false, vu.dataset.verbueben);
+  if (t.closest('[data-aktion="nochmal"]')) return starten(ergebnis?.quelle?.art === "verb" || ergebnis?.quelle?.art === "zeit" ? ergebnis.quelle : { art: "plan" });
+  if (t.closest('[data-aktion="zur-uebung"]')) return zurUebung();
+  const st_ = t.closest("[data-starten]");
+  if (st_) return starten(quelleLesen(st_.dataset.starten), !!st_.dataset.erzwingen);
   if (t.closest('[data-aktion="fehlerLeeren"]')) { try { localStorage.removeItem(FEHLER); } catch (f) { /* egal */ } return zeigen(); }
+  if (t.closest('[data-aufnehmen="verben"]') && ergebnis?.vorschlag) {
+    const l = ergebnis.vorschlag.verben;
+    ergebnis.vorschlag.verben = [];
+    return hinzufuegen(l);
+  }
   const dazu = t.closest("[data-zeit-dazu]"), weg = t.closest("[data-zeit-weg]");
+  if (dazu && ergebnis?.vorschlag?.zeit === dazu.dataset.zeitDazu) ergebnis.vorschlag.zeit = null;
   if (dazu) { melden(`${KONZEPT[dazu.dataset.zeitDazu].name} ist jetzt im Training.`); return zeitenSetzen([...new Set([...manuell, dazu.dataset.zeitDazu])]); }
   if (weg) return zeitenSetzen(manuell.filter((x) => x !== weg.dataset.zeitWeg));
   const aktionB = t.closest("[data-backup]")?.dataset.backup;
   if (aktionB) return backupAktion(aktionB);
-  const einst = t.closest("[data-einstufung]");
-  if (einst) return einstufungStarten(einst.dataset.einstufung);
+
   const u = t.closest("[data-umschalten]");
   if (u) return verbUmschalten(u.dataset.umschalten);
   const s = t.closest("[data-einstellung] button");
@@ -566,40 +580,62 @@ function heute() {
 /** Zeiten für die gezielte Übung eines Verbs: alle begonnenen und die gerade eingeführten. */
 const verbZeiten = (st) => [...new Set([...KONZEPTE.filter((k) => st[k.id].status !== "neu").map((k) => k.id), ...aktiveKonzepte(st)])];
 
-/** trotzdem = auch nicht Fälliges; verb = gezielte Übung dieses Verbs (Schwächen zuerst, zählt nicht als Vorrücken außerhalb des Plans). */
-function uebungStarten(trotzdem, verb = null) {
-  training?.uebung.beenden();
+/*
+ * Übungen: Es läuft höchstens eine (training), und sie wird immer im Tab Training gezeigt – egal, wo sie gestartet wurde.
+ * Quelle: { art: "plan" | "trotzdem" | "verb" | "zeit" | "einstufung", id } (als Text „verb:tener“ in data-starten).
+ */
+const quelleLesen = (t) => { const [art, id] = t.split(":"); return { art, id }; };
+function quelleTitel(q) {
+  if (q.art === "verb") return `${q.id} gezielt`;
+  if (q.art === "zeit") return `${KONZEPT[q.id].name} gezielt`;
+  if (q.art === "einstufung") return `Einstufung ${KONZEPT[q.id].name}`;
+  return "Übung";
+}
+
+/** Knopf zum Starten – oder, wenn schon eine Übung läuft, ein Hinweis mit „Zur Übung“ / „Beenden und … starten“. */
+function startKnopf(quelle, text) {
+  if (!training) return `<button class="knopf haupt" data-starten="${esc(quelle)}">${esc(text)}</button>`;
+  const { fertig, gesamt } = training.uebung.stand();
+  return `<div class="hinweisbox laufend"><p><b>Es läuft schon eine Übung:</b> ${esc(training.titel)} · ${fertig} von ${gesamt}.</p>
+    <div class="knoepfe"><button class="knopf haupt" data-aktion="zur-uebung">Zur Übung</button>
+    <button class="knopf" data-starten="${esc(quelle)}" data-erzwingen="1">Beenden und ${esc(text.replace(/ starten$/, ""))} starten</button></div></div>`;
+}
+
+function zurUebung() {
+  if (schmal() && !history.state?.detail) history.pushState({ detail: true }, "");
+  bereichWaehlen("training", false, { art: "uebung", id: "uebung" });
+}
+
+function speichernLernstand(s, e) {
+  lernstand[s] = e;
+  db.schreiben("lernstand", { ...e, id: s }).catch((f) => { fehlerMerken(f.message); melden(`Nicht gespeichert: ${f.message}`); });
+}
+
+/** Startet eine Übung. erzwingen = laufende beenden (ihre Antworten sind schon gespeichert). */
+function starten(q, erzwingen = false) {
+  if (training && !erzwingen) return zurUebung();
+  if (training) { training.uebung.beenden(); training = null; }
   const { st, aktiv, listen } = trainingsListen();
-  const aufgaben = verb
-    ? mischen(verbUebung(verbZeiten(st).flatMap((k) => abfragen([verb], k, formVorhanden)), lernstand))
-    : mischen(uebung(listen, lernstand, { jetzt: trotzdem ? Infinity : Date.now(), groesse: 20, neue: trotzdem ? 0 : 12 }));
-  if (!aufgaben.length) return melden("Gerade gibt es nichts zu üben.");
+  let aufgaben, einstufung = null;
+  if (q.art === "verb") aufgaben = mischen(verbUebung(verbZeiten(st).flatMap((k) => abfragen([q.id], k, formVorhanden)), lernstand));
+  else if (q.art === "zeit") aufgaben = mischen(verbUebung(abfragen(meineVerben(), q.id, formVorhanden), lernstand));
+  else if (q.art === "einstufung") {
+    const liste = abfragen(meineVerben(), q.id, formVorhanden);
+    aufgaben = einstufungsFragen(liste);
+    einstufung = { k: q.id, liste };
+  } else aufgaben = mischen(uebung(listen, lernstand, { jetzt: q.art === "trotzdem" ? Infinity : Date.now(), groesse: 20, neue: q.art === "trotzdem" ? 0 : 12 }));
+  if (!aufgaben.length) return melden(auswahl.size ? "Gerade gibt es nichts zu üben." : "Wähle zuerst Verben aus.");
   training = {
-    vorher: { st, aktiv }, verb,
+    quelle: q, titel: quelleTitel(q), vorher: { st, aktiv }, einstufung,
     uebung: new Uebung({
-      aufgaben, lernstand, akzente: ansicht.akzente, zusaetzlich: !!verb,
-      speichern: (s, e) => { lernstand[s] = e; db.schreiben("lernstand", { ...e, id: s }).catch((f) => { fehlerMerken(f.message); melden(`Nicht gespeichert: ${f.message}`); }); },
-      ende: (erg) => uebungEnde(erg),
-      schliessen: (erg) => uebungEnde(erg),
+      aufgaben, lernstand, akzente: ansicht.akzente, einstufung: !!einstufung,
+      zusaetzlich: q.art === "verb" || q.art === "zeit", // gezielt: nicht Fälliges rückt nicht vor (lernen.zusaetzlich)
+      speichern: einstufung ? () => {} : speichernLernstand,
+      ende: (erg) => uebungEnde(erg), schliessen: (erg) => uebungEnde(erg),
     }),
   };
   ergebnis = null;
-  oeffnen({ art: "uebung", id: "uebung" });
-}
-
-function einstufungStarten(k) {
-  training?.uebung.beenden();
-  const liste = abfragen(meineVerben(), k, formVorhanden);
-  const aufgaben = einstufungsFragen(liste);
-  if (!aufgaben.length) return melden("Wähle zuerst Verben aus.");
-  const st = staende();
-  training = {
-    vorher: { st, aktiv: aktiveKonzepte(st) }, einstufung: { k, liste },
-    uebung: new Uebung({ aufgaben, lernstand, akzente: ansicht.akzente, einstufung: true, speichern: () => {},
-      ende: (erg) => uebungEnde(erg), schliessen: (erg) => uebungEnde(erg) }),
-  };
-  ergebnis = null;
-  oeffnen({ art: "uebung", id: "uebung" });
+  zurUebung();
 }
 
 async function uebungEnde(erg) {
@@ -616,19 +652,39 @@ async function uebungEnde(erg) {
       einstufung = { name: KONZEPT[training.einstufung.k].name, ...e, vorgerueckt: Object.keys(e.neu).length - e.gesamt };
     } else erg = { ...erg, beantwortet: 0 };
   }
-  const vorher = training.vorher, st = staende(), aktiv = aktiveKonzepte(st), verb = training.verb;
+  const vorher = training.vorher, st = staende(), aktiv = aktiveKonzepte(st), quelle = training.quelle;
   training = null;
   ergebnis = {
-    ...erg, einstufung, verb,
+    ...erg, einstufung, quelle,
     aenderungen: KONZEPTE.filter((k) => vorher.st[k.id].status !== st[k.id].status && st[k.id].status !== "neu")
       .map((k) => ({ id: k.id, name: k.name, von: vorher.st[k.id].status, nach: st[k.id].status })),
     neueZeiten: aktiv.filter((k) => !vorher.aktiv.includes(k)),
+    vorschlag: einstufung ? null : frischerWind(st, aktiv, aktiv.some((k) => !vorher.aktiv.includes(k))),
   };
   if (!erg.beantwortet) { ergebnis = null; detail = null; zeigen(); liste(); return; }
   detail = { art: "ergebnis", id: "ergebnis" };
   zeigen();
   liste();
 }
+
+/** Vorschläge nach einer Übung: neue Verben (nächste nach Häufigkeit) und/oder die nächste Zeit. */
+function frischerWind(st, aktiv, zeitSchonNeu) {
+  const listen = Object.fromEntries(aktiv.map((k) => [k, abfragen(meineVerben(), k, formVorhanden)]));
+  const v = vorschlaege(listen, lernstand, st, aktiv);
+  const verben = v.verben ? V.alleVerben().filter((x) => !auswahl.has(x.i) && !x.eigen).slice(0, FRISCH_VERBEN).map((x) => x.i) : [];
+  const zeit = !zeitSchonNeu && v.zeit ? v.zeit : null;
+  return verben.length || zeit ? { verben, zeit } : null;
+}
+
+function frischBox(f) {
+  if (!f || (!f.verben.length && !f.zeit)) return "";
+  return `<div class="hinweisbox frisch"><p><b>Frischer Wind</b> – das sitzt schon recht gut. Lust auf Neues?</p>
+    ${f.verben.length ? `<p>Neue Verben: ${f.verben.map((i) => `${verbLk(i)} <span class="grau">(${esc(kurzDe(i))})</span>`).join(", ")}</p>
+      <div class="knoepfe" style="margin-bottom:10px"><button class="knopf haupt" data-aufnehmen="verben">${f.verben.length} Verben aufnehmen</button></div>` : ""}
+    ${f.zeit ? `<p>Nächste Zeit: ${zeitMarke(f.zeit, zeitLk(f.zeit))} <span class="grau">${esc(KONZEPT[f.zeit].de)}</span></p>
+      <div class="knoepfe"><button class="knopf ${f.verben.length ? "" : "haupt"}" data-zeit-dazu="${f.zeit}">${esc(KONZEPT[f.zeit].name)} dazunehmen</button></div>` : ""}</div>`;
+}
+const kurzDe = (i) => (V.verb(i)?.de ?? "").split(/[;,(]/)[0].trim();
 
 function ergebnisSeite(kopf) {
   const e = ergebnis, quote = e.beantwortet ? Math.round((e.richtig / e.beantwortet) * 100) : 0;
@@ -647,10 +703,11 @@ function ergebnisSeite(kopf) {
   return `${kopf(es ? "Einstufung" : "Geschafft")}<div class="d-inhalt">
     <div class="u-ergebnis"><div class="u-quote">${e.richtig}<span>/${e.beantwortet}</span></div><div class="grau">${es ? "richtig getippt" : "beim ersten Versuch richtig"} (${quote} %)</div></div>
     ${einstufungText}
+    ${frischBox(e.vorschlag)}
     ${e.neueZeiten.length ? `<div class="hinweisbox"><p><b>Neu im Training: ${e.neueZeiten.map((k) => zeitLk(k)).join(", ")}.</b> Die bisherigen Zeiten sitzen gut genug.</p></div>` : ""}
     ${e.aenderungen.length ? `<div class="gruppe"><h3>Dein Stand</h3>${e.aenderungen.map((a) => `<p>${zeitMarke(a.id, zeitLk(a.id))}: <span class="stand ${a.von}">${STAND_TEXT[a.von]}</span> → <span class="stand ${a.nach}">${STAND_TEXT[a.nach]}</span></p>`).join("")}</div>` : ""}
     ${fehler.length ? `<div class="gruppe"><h3>Zum Merken</h3><table class="formen">${fehler.map(zeile).join("")}</table></div>` : ""}
-    <div class="knoepfe">${e.verb ? `<button class="knopf haupt" data-aktion="nochmal">${esc(e.verb)} noch einmal</button>`
+    <div class="knoepfe">${e.quelle?.art === "verb" || e.quelle?.art === "zeit" ? `<button class="knopf haupt" data-aktion="nochmal">${esc(quelleTitel(e.quelle).replace(/ gezielt$/, ""))} noch einmal</button>`
       : faellig || neu ? `<button class="knopf haupt" data-aktion="nochmal">Noch eine Übung</button>` : ""}
       <button class="knopf" data-aktion="zurueck">Fertig</button></div></div>`;
 }

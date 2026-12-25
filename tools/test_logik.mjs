@@ -4,7 +4,7 @@ import { beispiel } from "../beispiele.js";
 import * as B from "../backup.js";
 import { ZEITEN, THEMEN } from "../grammatik.js";
 import { KONZEPTE as ALLE_KONZEPTE } from "../konzepte.js";
-import { beantworten, konzeptStand, aktiveKonzepte, uebung, pruefen, abfragen, schluessel, abfrageArt, teilen, auswahl, mischen, einstufungsFragen, einstufen, zusaetzlich, verbUebung } from "../lernen.js";
+import { beantworten, konzeptStand, aktiveKonzepte, uebung, pruefen, abfragen, schluessel, abfrageArt, teilen, auswahl, mischen, einstufungsFragen, einstufen, zusaetzlich, verbUebung, vorschlaege } from "../lernen.js";
 
 const aus = globalThis.print ?? console.log;
 let fehler = 0, n = 0;
@@ -131,6 +131,16 @@ const zf = B.zusammenfuehren(
   { auswahl: [{ i: "ser" }], eigene: [], lernstand: [{ id: "x|pres|0", fach: 2, zuletzt: 10 }, { id: "x|pres|1", fach: 5, zuletzt: 30 }], zeiten: ["fut"], einstellungen: { a: 1 } },
   { auswahl: [{ i: "ser" }, { i: "ir" }], eigene: [], lernstand: [{ id: "x|pres|0", fach: 4, zuletzt: 20 }, { id: "x|pres|1", fach: 1, zuletzt: 25 }, { id: "x|pres|2", fach: 3, zuletzt: 1 }], zeiten: ["indef"], einstellungen: { a: 2 } });
 gleich([zf.auswahl.map((x) => x.i), zf.lernstand.map((x) => x.fach), zf.zeiten, zf.einstellungen.a], [["ser", "ir"], [4, 5, 3], ["fut", "indef"], 1], "Zusammenführen: neuerer Stand je Form");
+
+// Frischer Wind
+const fl = { pres: Array.from({ length: 40 }, (_, n) => `v${n}|pres|0`) };
+const fst = (fachListe) => Object.fromEntries(fachListe.map((f, n) => [`v${n}|pres|0`, { fach: f }]));
+gleich(vorschlaege(fl, fst(Array(12).fill(1)), { pres: { status: "lerne", weiter: 0 } }, ["pres"]), { verben: false, zeit: null }, "frisch: noch nichts sitzt");
+gleich(vorschlaege(fl, fst(Array(12).fill(3)), { pres: { status: "lerne", weiter: 0.3 } }, ["pres"]).verben, true, "frisch: geübte sitzen → neue Verben");
+gleich(vorschlaege(fl, fst(Array(35).fill(1)), { pres: { status: "lerne", weiter: 0 } }, ["pres"]).verben, true, "frisch: kaum Neues übrig → neue Verben");
+gleich(vorschlaege(fl, fst(Array(5).fill(3)), { pres: { status: "lerne", weiter: 0.1 } }, ["pres"]).verben, false, "frisch: zu wenig geübt");
+gleich(vorschlaege(fl, {}, { pres: { status: "lerne", weiter: 0.45 } }, ["pres"]).zeit, "ger", "frisch: nächste Zeit ab 40 %");
+gleich(vorschlaege(fl, {}, { pres: { status: "lerne", weiter: 0.3 } }, ["pres"]).zeit, null, "frisch: unter 40 % keine Zeit");
 
 // Einstufung
 const pl = abfragen(["ser", "estar", "tener", "ir", "hacer", "poder", "decir", "ver", "dar", "saber", "querer", "venir"], "pres");
