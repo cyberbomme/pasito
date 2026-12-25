@@ -3,7 +3,7 @@ import { anhaengen, vorsilbe, regeln, konjugieren, betonung, regelEndung } from 
 import { beispiel } from "../beispiele.js";
 import { ZEITEN, THEMEN } from "../grammatik.js";
 import { KONZEPTE as ALLE_KONZEPTE } from "../konzepte.js";
-import { beantworten, konzeptStand, aktiveKonzepte, uebung, pruefen, abfragen, schluessel, abfrageArt, teilen, auswahl, mischen, einstufungsFragen, einstufen } from "../lernen.js";
+import { beantworten, konzeptStand, aktiveKonzepte, uebung, pruefen, abfragen, schluessel, abfrageArt, teilen, auswahl, mischen, einstufungsFragen, einstufen, zusaetzlich, verbUebung } from "../lernen.js";
 
 const aus = globalThis.print ?? console.log;
 let fehler = 0, n = 0;
@@ -101,6 +101,15 @@ gleich(zwei, ["a|ger|0", "a|pres|0", "b|ger|0", "a|pres|1"], "neue Abfragen reih
 const gemischt = mischen(["a|x|0", "a|x|1", "a|x|2", "b|x|0", "c|x|0", "d|x|0"], () => 0.99);
 gleich(gemischt.every((s, i) => i === 0 || s.split("|")[0] !== gemischt[i - 1].split("|")[0] || s.startsWith("a")), true, "Mischen trennt gleiche Verben");
 gleich(gemischt.length, 6, "Mischen behält alles");
+
+// Gezielte Übung
+const nichtFaellig = { fach: 3, max: 3, richtig: 2, falsch: 0, faellig: t0 + TAG };
+gleich([zusaetzlich(nichtFaellig, true, t0).fach, zusaetzlich(nichtFaellig, true, t0).richtig], [3, 3], "nicht fällig + richtig → kein Vorrücken");
+gleich(zusaetzlich(nichtFaellig, false, t0, "x").fach, 1, "nicht fällig + falsch → Fach 1");
+gleich(zusaetzlich({ ...nichtFaellig, faellig: t0 - 1 }, true, t0).fach, 4, "fällig + richtig → normal vor");
+gleich(zusaetzlich(undefined, true, t0).fach, 2, "neu + richtig → normal");
+gleich(zusaetzlich({ ...nichtFaellig, fach: 1 }, true, t0).fach, 2, "Fach 1 (nach Fehler) + richtig → vor");
+gleich(verbUebung(["a", "b", "c", "d"], { a: { fach: 4, falsch: 0 }, b: { fach: 2, falsch: 1 }, c: { fach: 1, falsch: 3 } }), ["c", "b", "d", "a"], "Verbübung: Fehler, neu, Rest");
 
 // Einstufung
 const pl = abfragen(["ser", "estar", "tener", "ir", "hacer", "poder", "decir", "ver", "dar", "saber", "querer", "venir"], "pres");

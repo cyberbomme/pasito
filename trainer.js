@@ -6,12 +6,12 @@
  * Einstufung (`einstufung: true`): immer ganz tippen, nichts wird je Antwort gespeichert, keine Wiederholung – app.js wertet
  * am Ende mit lernen.einstufen aus.
  */
-import { icon } from "./icons.js?v=7";
-import * as V from "./verben.js?v=7";
-import { KONZEPT, PERSONEN } from "./konzepte.js?v=7";
-import { abfrageArt, auswahl, teilen, pruefen, beantworten } from "./lernen.js?v=7";
-import { regelEndung } from "./konjugation.js?v=7";
-import { beispiel } from "./beispiele.js?v=7";
+import { icon } from "./icons.js?v=8";
+import * as V from "./verben.js?v=8";
+import { KONZEPT, PERSONEN } from "./konzepte.js?v=8";
+import { abfrageArt, auswahl, teilen, pruefen, beantworten, zusaetzlich } from "./lernen.js?v=8";
+import { regelEndung } from "./konjugation.js?v=8";
+import { beispiel } from "./beispiele.js?v=8";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const AKZENTE = ["á", "é", "í", "ó", "ú", "ñ", "ü"];
@@ -61,7 +61,7 @@ export function verwechslungen(i, k, p) {
 }
 
 export class Uebung {
-  /** o = { aufgaben, lernstand, akzente, einstufung, speichern(schluessel, eintrag), ende(ergebnis), schliessen() } */
+  /** o = { aufgaben, lernstand, akzente, einstufung, zusaetzlich, speichern(schluessel, eintrag), ende(ergebnis), schliessen() } */
   constructor(o) {
     this.o = o;
     this.warteschlange = [...o.aufgaben];
@@ -195,7 +195,9 @@ export class Uebung {
     a.antwort = { eingabe, ...erg };
     this.n++;
     if (!this.erste.has(a.s)) this.erste.set(a.s, erg.richtig);
-    if (!this.o.einstufung) this.o.speichern(a.s, beantworten(this.o.lernstand[a.s], erg.richtig, Date.now(), eingabe));
+    // Gezielte Übung (zusätzlich): nicht fällige Formen rücken bei „richtig“ nicht vor (lernen.zusaetzlich)
+    const werten = this.o.zusaetzlich ? zusaetzlich : beantworten;
+    if (!this.o.einstufung) this.o.speichern(a.s, werten(this.o.lernstand[a.s], erg.richtig, Date.now(), eingabe));
     if (!erg.richtig) {
       this.fehler.push({ s: a.s, eingabe, richtig: a.richtig });
       const w = this.wiederholt.get(a.s) ?? 0;

@@ -24,7 +24,7 @@
  * falsche → Fach 1, alle übrigen Formen der Zeit → Fach 4, verteilt über die nächsten 1–8 Tage zur Bestätigung.
  * Nicht bestanden: nur die getesteten zählen (richtig → Fach 4, falsch → Fach 1).
  */
-import { KONZEPTE, KONZEPT } from "./konzepte.js?v=7";
+import { KONZEPTE, KONZEPT } from "./konzepte.js?v=8";
 
 export const FAELLIG_TAGE = [0, 1, 2, 4, 8, 16];
 export const SICHER = 5, KANN_ANTEIL = 0.8, WACKELT_ANTEIL = 0.2, WEITER_FACH = 3, WEITER_ANTEIL = 0.6;
@@ -54,6 +54,28 @@ export function beantworten(e, richtig, jetzt = Date.now(), eingabe = "") {
     zuletzt: jetzt, faellig: richtig ? jetzt + FAELLIG_TAGE[fach] * TAG : jetzt + NOCHMAL,
     verlauf: [...(alt.verlauf ?? []), richtig ? { z: jetzt, ok: true } : { z: jetzt, ok: false, e: String(eingabe).slice(0, 60) }].slice(-VERLAUF),
   };
+}
+
+/**
+ * Zusätzliches Üben außerhalb des Plans (gezielte Übung eines Verbs): Ist die Abfrage noch nicht fällig, rückt sie bei richtiger
+ * Antwort nicht vor (nur gezählt und im Verlauf) – sonst ließe sich eine Form an einem Tag bis „kann ich“ üben. Fehler zählen wie immer.
+ */
+export function zusaetzlich(e, richtig, jetzt = Date.now(), eingabe = "") {
+  // Fach 1 = gerade falsch gewesen: Wiederholen gehört dazu, darf wie im normalen Training vorrücken
+  if (!e || !richtig || e.faellig <= jetzt || e.fach <= 1) return beantworten(e, richtig, jetzt, eingabe);
+  return { ...e, richtig: e.richtig + 1, zuletzt: jetzt, verlauf: [...(e.verlauf ?? []), { z: jetzt, ok: true }].slice(-VERLAUF) };
+}
+
+/**
+ * Abfragen für die gezielte Übung eines Verbs: zuerst die schon falsch beantworteten (niedrigstes Fach zuerst), dann neue,
+ * dann die übrigen nach Fach; höchstens `groesse`.
+ */
+export function verbUebung(liste, stand, groesse = 20) {
+  const f = (s) => stand[s];
+  const fehler = liste.filter((s) => f(s)?.falsch > 0).sort((a, b) => f(a).fach - f(b).fach || f(b).falsch - f(a).falsch);
+  const neu = liste.filter((s) => !f(s));
+  const rest = liste.filter((s) => f(s) && !(f(s).falsch > 0)).sort((a, b) => f(a).fach - f(b).fach);
+  return [...fehler, ...neu, ...rest].slice(0, groesse);
 }
 
 /** Stand eines Konzepts. `stand` = { schluessel → Eintrag }, `liste` = abfragen(…) für dieses Konzept. */

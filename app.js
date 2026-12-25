@@ -3,15 +3,15 @@
  * Links (Mac) bzw. zuerst (iPhone) die Liste, rechts bzw. darübergeschoben der Inhalt. Zustand der Ansicht in localStorage
  * („pasito-ansicht“), Daten in IndexedDB (speicher.js).
  */
-import { icon } from "./icons.js?v=7";
-import * as db from "./speicher.js?v=7";
-import * as V from "./verben.js?v=7";
-import { KONZEPTE, KONZEPT, PERSONEN } from "./konzepte.js?v=7";
-import { abfragen, konzeptStand, aktiveKonzepte, uebung, mischen, schluessel, einstufungsFragen, einstufen, EINSTUFUNG_FRAGEN, EINSTUFUNG_GRENZE } from "./lernen.js?v=7";
-import { Uebung } from "./trainer.js?v=7";
-import { ZEITEN, THEMEN } from "./grammatik.js?v=7";
+import { icon } from "./icons.js?v=8";
+import * as db from "./speicher.js?v=8";
+import * as V from "./verben.js?v=8";
+import { KONZEPTE, KONZEPT, PERSONEN } from "./konzepte.js?v=8";
+import { abfragen, konzeptStand, aktiveKonzepte, uebung, mischen, schluessel, verbUebung, einstufungsFragen, einstufen, EINSTUFUNG_FRAGEN, EINSTUFUNG_GRENZE } from "./lernen.js?v=8";
+import { Uebung } from "./trainer.js?v=8";
+import { ZEITEN, THEMEN } from "./grammatik.js?v=8";
 
-const VERSION = "0.6.0";
+const VERSION = "0.7.0";
 
 // ---------------------------------------------------------------- Fehler festhalten (Einstellungen → Daten & Backup → Diagnose)
 const FEHLER = "pasito-fehler";
@@ -321,6 +321,8 @@ function verbSeite(i, kopf) {
       <p class="angaben"><span><b>${esc(v.de)}</b></span></p>
       <p class="angaben"><span>${esc(V.musterText(v))}</span><span>Gerundio <b class="${unreg.has("ger") ? "unr" : ""}">${esc(f.ger)}</b></span>
         <span>Participio <b class="${unreg.has("part") ? "unr" : ""}">${esc(f.part)}</b></span>${v.r < 9999 ? `<span>Häufigkeit Nr. ${v.r}</span>` : ""}</p>
+      ${drin ? `<div class="knoepfe" style="margin-bottom:16px"><button class="knopf haupt" data-verbueben="${esc(i)}">${esc(i)} gezielt üben</button>
+        <span class="grau klein" style="align-self:center">${verbZeiten(st ?? staende()).map((k) => KONZEPT[k].name).join(", ")} · Schwächen zuerst</span></div>` : ""}
       ${drin ? verbLernstand(i) : ""}
       <div class="karten">${oben.map(karte).join("")}</div>
       ${rest.length ? `<details class="weitere"><summary>Weitere Zeiten (${rest.length})</summary><div class="karten">${rest.map(karte).join("")}</div></details>` : ""}
@@ -408,7 +410,9 @@ function einstellungsSeite(id, kopf) {
 function inhaltKlick(e) {
   const t = e.target;
   if (t.closest('[data-aktion="zurueck"]')) return schliessen();
-  if (t.closest('[data-aktion="nochmal"]')) return uebungStarten(false);
+  if (t.closest('[data-aktion="nochmal"]')) return uebungStarten(false, ergebnis?.verb ?? null);
+  const vu = t.closest("[data-verbueben]");
+  if (vu) return uebungStarten(false, vu.dataset.verbueben);
   if (t.closest('[data-aktion="fehlerLeeren"]')) { try { localStorage.removeItem(FEHLER); } catch (f) { /* egal */ } return zeigen(); }
   const einst = t.closest("[data-einstufung]");
   if (einst) return einstufungStarten(einst.dataset.einstufung);
@@ -450,15 +454,21 @@ function heute() {
   return { faellig, neu, naechste };
 }
 
-function uebungStarten(trotzdem) {
+/** Zeiten für die gezielte Übung eines Verbs: alle begonnenen und die gerade eingeführten. */
+const verbZeiten = (st) => [...new Set([...KONZEPTE.filter((k) => st[k.id].status !== "neu").map((k) => k.id), ...aktiveKonzepte(st)])];
+
+/** trotzdem = auch nicht Fälliges; verb = gezielte Übung dieses Verbs (Schwächen zuerst, zählt nicht als Vorrücken außerhalb des Plans). */
+function uebungStarten(trotzdem, verb = null) {
   training?.uebung.beenden();
   const { st, aktiv, listen } = trainingsListen();
-  const aufgaben = mischen(uebung(listen, lernstand, { jetzt: trotzdem ? Infinity : Date.now(), groesse: 20, neue: trotzdem ? 0 : 12 }));
+  const aufgaben = verb
+    ? mischen(verbUebung(verbZeiten(st).flatMap((k) => abfragen([verb], k, formVorhanden)), lernstand))
+    : mischen(uebung(listen, lernstand, { jetzt: trotzdem ? Infinity : Date.now(), groesse: 20, neue: trotzdem ? 0 : 12 }));
   if (!aufgaben.length) return melden("Gerade gibt es nichts zu üben.");
   training = {
-    vorher: { st, aktiv },
+    vorher: { st, aktiv }, verb,
     uebung: new Uebung({
-      aufgaben, lernstand, akzente: ansicht.akzente,
+      aufgaben, lernstand, akzente: ansicht.akzente, zusaetzlich: !!verb,
       speichern: (s, e) => { lernstand[s] = e; db.schreiben("lernstand", { ...e, id: s }).catch((f) => { fehlerMerken(f.message); melden(`Nicht gespeichert: ${f.message}`); }); },
       ende: (erg) => uebungEnde(erg),
       schliessen: (erg) => uebungEnde(erg),
@@ -497,10 +507,10 @@ async function uebungEnde(erg) {
       einstufung = { name: KONZEPT[training.einstufung.k].name, ...e, vorgerueckt: Object.keys(e.neu).length - e.gesamt };
     } else erg = { ...erg, beantwortet: 0 };
   }
-  const vorher = training.vorher, st = staende(), aktiv = aktiveKonzepte(st);
+  const vorher = training.vorher, st = staende(), aktiv = aktiveKonzepte(st), verb = training.verb;
   training = null;
   ergebnis = {
-    ...erg, einstufung,
+    ...erg, einstufung, verb,
     aenderungen: KONZEPTE.filter((k) => vorher.st[k.id].status !== st[k.id].status && st[k.id].status !== "neu")
       .map((k) => ({ name: k.name, von: vorher.st[k.id].status, nach: st[k.id].status })),
     neueZeiten: aktiv.filter((k) => !vorher.aktiv.includes(k)).map((k) => KONZEPT[k].name),
@@ -531,7 +541,8 @@ function ergebnisSeite(kopf) {
     ${e.neueZeiten.length ? `<div class="hinweisbox"><p><b>Neu im Training: ${esc(e.neueZeiten.join(", "))}.</b> Die bisherigen Zeiten sitzen gut genug.</p></div>` : ""}
     ${e.aenderungen.length ? `<div class="gruppe"><h3>Dein Stand</h3>${e.aenderungen.map((a) => `<p>${esc(a.name)}: <span class="stand ${a.von}">${STAND_TEXT[a.von]}</span> → <span class="stand ${a.nach}">${STAND_TEXT[a.nach]}</span></p>`).join("")}</div>` : ""}
     ${fehler.length ? `<div class="gruppe"><h3>Zum Merken</h3><table class="formen">${fehler.map(zeile).join("")}</table></div>` : ""}
-    <div class="knoepfe">${faellig || neu ? `<button class="knopf haupt" data-aktion="nochmal">Noch eine Übung</button>` : ""}
+    <div class="knoepfe">${e.verb ? `<button class="knopf haupt" data-aktion="nochmal">${esc(e.verb)} noch einmal</button>`
+      : faellig || neu ? `<button class="knopf haupt" data-aktion="nochmal">Noch eine Übung</button>` : ""}
       <button class="knopf" data-aktion="zurueck">Fertig</button></div></div>`;
 }
 
