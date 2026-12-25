@@ -136,6 +136,19 @@ details.weitere summary { cursor: pointer; font-weight: 600; padding: 8px 0; col
 details.weitere .karten { margin-top: 6px; }
 .legende { font-size: 12px; color: var(--grau); margin: 12px 0 0; }
 
+/* ---------------------------------------------------------------- Grammatik */
+.g-abschnitt { margin: 0 0 20px; }
+.g-abschnitt > h3 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--akzent); margin-bottom: 6px; }
+.g-abschnitt p { margin: 0 0 10px; }
+.g-liste { margin: 0; padding-left: 20px; }
+.g-liste li { margin-bottom: 6px; }
+.g-abschnitt i { color: var(--auf-zart); }
+:root[data-thema="dunkel"] .g-abschnitt i { color: var(--auf-zart); }
+.g-signal { font-style: italic; }
+.g-beispiele { display: grid; gap: 8px; }
+.d-inhalt .karten { margin-top: 10px; }
+.d-inhalt .hinweisbox { margin: 0 0 18px; }
+
 /* ---------------------------------------------------------------- Einstellungen */
 .gruppe { margin: 0 0 18px; }
 .gruppe h3 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--grau); margin-bottom: 8px; }
@@ -155,7 +168,7 @@ details.weitere .karten { margin-top: 6px; }
 @media (min-width: 820px) { .u-kopf { padding-top: 0; } }
 .u-fortschritt { flex: 1; height: 8px; border-radius: 4px; background: var(--flaeche3); overflow: hidden; }
 .u-fortschritt > span { display: block; height: 100%; background: var(--akzent); border-radius: 4px; transition: width 0.3s; }
-.u-karte { display: flex; flex-direction: column; align-items: center; text-align: center; padding-top: 6vh; }
+.u-karte { display: flex; flex-direction: column; align-items: center; text-align: center; padding-top: 4vh; }
 .u-zeit { font-size: 13px; font-weight: 700; color: var(--akzent); letter-spacing: 0.04em; text-transform: uppercase; }
 .u-zeitde { font-size: 13px; color: var(--grau); margin-top: 2px; }
 .u-verb { font: 700 34px/1.15 var(--rund); margin-top: 16px; }
@@ -176,7 +189,8 @@ details.weitere .karten { margin-top: 6px; }
 @media (max-width: 340px) { .u-wahl { grid-template-columns: 1fr; } }
 .u-option { position: relative; border: 2px solid transparent; border-radius: 16px; background: var(--flaeche2); padding: 14px 8px; font: 600 18px var(--rund);
   min-height: 58px; color: var(--text); transition: background 0.15s, border-color 0.15s, opacity 0.15s; }
-.u-option:not(:disabled):hover { border-color: var(--zart); }
+/* Nur mit echter Maus: auf iOS bleibt :hover nach dem Antippen hängen und der neue Knopf an derselben Stelle sähe vorausgewählt aus */
+@media (hover: hover) { .u-option:not(:disabled):hover { border-color: var(--zart); } }
 .u-option:disabled { cursor: default; opacity: 0.45; }
 .u-option.richtig { background: var(--kann-zart); color: var(--kann); border-color: var(--kann); opacity: 1; }
 .u-option.falsch { background: var(--wackelt-zart); color: var(--wackelt); border-color: var(--wackelt); opacity: 1; }
@@ -193,3 +207,8 @@ details.weitere .karten { margin-top: 6px; }
 .u-ergebnis { text-align: center; margin: 8px 0 22px; }
 .u-quote { font: 700 56px/1 var(--rund); color: var(--akzent); }
 .u-quote span { font-size: 28px; color: var(--grau); }
+.u-wahl.weg { display: none; }
+.u-beispiel { background: var(--flaeche2); border-radius: 14px; padding: 12px 16px; max-width: 100%; }
+.u-es { font: 500 17px/1.4 var(--rund); }
+.u-es b { color: var(--akzent); }
+.u-de { color: var(--grau); font-size: 14px; margin-top: 3px; }

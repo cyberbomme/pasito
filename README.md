@@ -11,6 +11,9 @@ Spanisch aus Spanien (mit *vosotros*).
 | `verben.js` | Verbdaten für die Oberfläche: Laden, Suche, Grundwortschatz, unregelmäßige Formen markieren |
 | `konjugation.js` | Konjugationsregeln (regelmäßig, Stammwechsel, Ableitungen, reflexiv, zusammengesetzte Zeiten) |
 | `konzepte.js` | Zeiten/Konzepte in Lernreihenfolge |
+| `trainer.js` | Übung und Einstufung als Lückentext |
+| `beispiele.js` | Beispielsätze (spanisch + deutsch) aus Bausteinen je Verb und Satzmustern je Zeit |
+| `grammatik.js` | Texte für Nachschlagen: je Zeit Verwendung, Bildung, Achtung, Signalwörter, Beispiele; Themen (reflexiv, ser/estar …) |
 | `lernen.js` | Leitner-Fächer, Art der Abfrage je Fach, Stand je Konzept, Übung zusammenstellen, Antwort prüfen |
 | `speicher.js` | IndexedDB |
 | `verben.json` | Verbformen (erzeugt mit `tools/verben.py`, nicht von Hand ändern) |
@@ -68,6 +71,12 @@ Auswahl = langer leerer Strich mit vier Antworten darunter, Endung = Stamm + kur
 Tastatur: 1–4, Enter, Esc. Nichts fällig → „Trotzdem üben“ (Geübtes, am frühesten fällig zuerst, keine neuen).
 Auswertung: Quote beim ersten Versuch, Änderungen am Stand, neu dazugekommene Zeiten, Fehler zum Merken.
 
+**Beispielsätze** (`beispiele.js`): nach jeder Antwort ein Satz mit der gefragten Form und deutscher Übersetzung, gebaut auf dem Gerät
+aus Bausteinen je Verb (spanische Ergänzung; deutsches Verb mit Präsens, Präteritum, Partizip, Hilfsverb, Imperativ, Vorsilbe, reflexiv)
+und einem Satzmuster je Zeit (Indefinido „Ayer …“ → „Gestern …“, Subjuntivo „Es importante que …“ → „Es ist wichtig, dass …“).
+Die Übersetzung ist wörtlich (auch verneint). Bausteine gibt es für den Grundwortschatz außer haber und gustar; Modalverben ohne Imperativ.
+Mit Satz geht es per „Weiter“ weiter, die Auswahlknöpfe werden ausgeblendet (Platz am iPhone). Neue Verben: Eintrag in `BAUSTEINE`.
+
 **Kein Zoomen auf iOS:** Eingabefelder ≥ 16px (sonst zoomt Safari beim Antippen), `touch-action: manipulation` (Doppeltippen),
 `maximum-scale=1` und `gesturestart` abfangen (Zwei-Finger-Geste).
 
@@ -81,8 +90,8 @@ Nutzer haben echte Lernstände im Browser. Jede neue Version muss Datenbank und 
 
 ## Stand und nächste Schritte
 
-0.4 (Testversion): Trainer als Lückentext, Einstufung. Verbdaten, Konjugation, Lernlogik, Verzeichnis mit „Meine Verben“, Nachschlagen mit Bildung an hablar/comer/vivir,
-Trainer mit Stand-Übersicht. Als Nächstes: Grammatiktexte, Backup, Browser-Tests im Repo, eigene Verben anlegen. Später: Vokabeltrainer, Abgleich
+0.5 (Testversion): Grammatiktexte, Beispielsätze im Trainer, Trainer als Lückentext, Einstufung. Verbdaten, Konjugation, Lernlogik, Verzeichnis mit „Meine Verben“, Nachschlagen mit Bildung an hablar/comer/vivir,
+Trainer mit Stand-Übersicht. Als Nächstes: Backup, Beispielsätze für weitere Verben, Browser-Tests im Repo, eigene Verben anlegen. Später: Vokabeltrainer, Abgleich
 zwischen Geräten.
 
 ## Lizenz

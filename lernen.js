@@ -24,7 +24,7 @@
  * falsche → Fach 1, alle übrigen Formen der Zeit → Fach 4, verteilt über die nächsten 1–8 Tage zur Bestätigung.
  * Nicht bestanden: nur die getesteten zählen (richtig → Fach 4, falsch → Fach 1).
  */
-import { KONZEPTE, KONZEPT } from "./konzepte.js?v=4";
+import { KONZEPTE, KONZEPT } from "./konzepte.js?v=5";
 
 export const FAELLIG_TAGE = [0, 1, 2, 4, 8, 16];
 export const SICHER = 5, KANN_ANTEIL = 0.8, WACKELT_ANTEIL = 0.2, WEITER_FACH = 3, WEITER_ANTEIL = 0.6;

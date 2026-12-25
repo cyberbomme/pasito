@@ -1,5 +1,8 @@
 // Tests für konjugation.js und lernen.js. Läuft mit JavaScriptCore (macOS: tools/pruefen.py) oder Node (CI): node tools/test_logik.mjs
 import { anhaengen, vorsilbe, regeln, konjugieren, betonung, regelEndung } from "../konjugation.js";
+import { beispiel } from "../beispiele.js";
+import { ZEITEN, THEMEN } from "../grammatik.js";
+import { KONZEPTE as ALLE_KONZEPTE } from "../konzepte.js";
 import { beantworten, konzeptStand, aktiveKonzepte, uebung, pruefen, abfragen, schluessel, abfrageArt, teilen, auswahl, mischen, einstufungsFragen, einstufen } from "../lernen.js";
 
 const aus = globalThis.print ?? console.log;
@@ -112,6 +115,18 @@ const e2 = einstufen(pl, new Map(ef.map((s, i) => [s, i > 3])), {}, { jetzt: t0 
 gleich([e2.bestanden, Object.keys(e2.neu).length, e2.neu[ef[5]].fach], [false, 10, 4], "nicht bestanden: nur getestete, richtig → 4");
 const nachher = { ...e1.neu };
 gleich(aktiveKonzepte({ pres: konzeptStand(pl, nachher) }), ["pres", "ger"], "nach Einstufung kommt die nächste Zeit");
+
+// Beispielsätze
+gleich(beispiel("llegar", "indef", 5, "llegaron"), { es: "Ayer ellos <b>llegaron</b> a tiempo.", de: "Gestern kamen sie pünktlich an." }, "Beispiel trennbar");
+gleich(beispiel("quedar", "perf", 4, "habéis quedado").de, "Heute habt ihr euch mit Ana verabredet.", "Beispiel reflexiv deutsch");
+gleich(beispiel("levantarse", "ger", 0, "levantándose").es, "Estoy <b>levantándome</b> temprano.", "Beispiel Gerundio reflexiv");
+gleich(beispiel("tener", "imp_neg", 1, "no tengas"), { es: "¡<b>No tengas</b> paciencia!", de: "Hab keine Geduld!" }, "Beispiel verneinter Imperativ");
+gleich(beispiel("ser", "si_plusc", 5, "hubieran sido").de, "Wenn sie doch nur pünktlich gewesen wären!", "Beispiel irreal");
+gleich(beispiel("poder", "imp", 1, "puede"), null, "Modalverb ohne Imperativ");
+gleich(beispiel("gustar", "pres", 0, "gusto"), null, "ohne Bausteine kein Satz");
+// Grammatik: zu jeder Zeit ein Text
+gleich(ALLE_KONZEPTE.filter((k) => !ZEITEN[k.id]?.bildung).map((k) => k.id), [], "Grammatiktext je Zeit");
+gleich(THEMEN.every((t) => t.id && t.name && t.abschnitte.length), true, "Themen vollständig");
 
 aus(fehler ? `${fehler} von ${n} Tests fehlgeschlagen` : `${n} Tests ok`);
 if (fehler && globalThis.process) process.exit(1);

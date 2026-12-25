@@ -3,14 +3,15 @@
  * Links (Mac) bzw. zuerst (iPhone) die Liste, rechts bzw. darübergeschoben der Inhalt. Zustand der Ansicht in localStorage
  * („pasito-ansicht“), Daten in IndexedDB (speicher.js).
  */
-import { icon } from "./icons.js?v=4";
-import * as db from "./speicher.js?v=4";
-import * as V from "./verben.js?v=4";
-import { KONZEPTE, KONZEPT, PERSONEN } from "./konzepte.js?v=4";
-import { abfragen, konzeptStand, aktiveKonzepte, uebung, mischen, einstufungsFragen, einstufen, EINSTUFUNG_FRAGEN, EINSTUFUNG_GRENZE } from "./lernen.js?v=4";
-import { Uebung } from "./trainer.js?v=4";
+import { icon } from "./icons.js?v=5";
+import * as db from "./speicher.js?v=5";
+import * as V from "./verben.js?v=5";
+import { KONZEPTE, KONZEPT, PERSONEN } from "./konzepte.js?v=5";
+import { abfragen, konzeptStand, aktiveKonzepte, uebung, mischen, einstufungsFragen, einstufen, EINSTUFUNG_FRAGEN, EINSTUFUNG_GRENZE } from "./lernen.js?v=5";
+import { Uebung } from "./trainer.js?v=5";
+import { ZEITEN, THEMEN } from "./grammatik.js?v=5";
 
-const VERSION = "0.4.0";
+const VERSION = "0.5.0";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const STAND_TEXT = { neu: "neu", lerne: "lerne ich", kann: "kann ich", wackelt: "wackelt" };
@@ -142,7 +143,7 @@ function konzeptListe(l, training) {
       <p class="klein" style="margin:10px 0 0">Neue Zeiten kommen von selbst dazu, sobald die bisherigen sitzen.${auswahl.size ?
         " Kannst du eine Zeit schon? Tippe sie unten an und mach die Einstufung." : ""}</p></div>
       <div class="abschnitt">Dein Stand</div>`;
-  }
+  } else html += `<div class="abschnitt">Zeiten und Formen</div>`;
   html += KONZEPTE.map((k) => {
     const s = st[k.id];
     const zeigeBalken = auswahl.size && s.status !== "neu";
@@ -151,6 +152,10 @@ function konzeptListe(l, training) {
       ${zeigeBalken ? `<div class="balken"><span style="width:${Math.round(s.anteil * 100)}%"></span></div>` : ""}</div>
       ${auswahl.size ? `<span class="stand ${s.status}">${aktiv.has(k.id) && s.status === "neu" ? "jetzt dran" : STAND_TEXT[s.status]}</span>` : ""}</div>`;
   }).join("");
+  if (!training) {
+    html += `<div class="abschnitt">Themen</div>` + THEMEN.map((t) => `<div class="zeile${detail?.id === t.id ? " aktiv" : ""}" data-thema="${t.id}" role="button" tabindex="0">
+      <div class="text"><div class="haupt">${esc(t.name)}</div><div class="neben">${esc(t.de)}</div></div>${icon("chevron-right")}</div>`).join("");
+  }
   l.innerHTML = html;
 }
 
@@ -170,9 +175,10 @@ async function listenKlick(e) {
   if (aktion === "grundwortschatz") return hinzufuegen(V.GRUNDWORTSCHATZ.filter((i) => !auswahl.has(i)));
   if (aktion === "naechste") return hinzufuegen(V.alleVerben().filter((v) => !auswahl.has(v.i) && !v.eigen).slice(0, 10).map((v) => v.i));
   if (aktion === "ueben" || aktion === "trotzdem") return uebungStarten(aktion === "trotzdem");
-  const z = t.closest("[data-verb],[data-konzept],[data-seite]");
+  const z = t.closest("[data-verb],[data-konzept],[data-thema],[data-seite]");
   if (!z) return;
-  oeffnen(z.dataset.verb ? { art: "verb", id: z.dataset.verb } : z.dataset.konzept ? { art: "konzept", id: z.dataset.konzept } : { art: "seite", id: z.dataset.seite });
+  const d = z.dataset;
+  oeffnen(d.verb ? { art: "verb", id: d.verb } : d.konzept ? { art: "konzept", id: d.konzept } : d.thema ? { art: "thema", id: d.thema } : { art: "seite", id: d.seite });
 }
 
 async function hinzufuegen(liste) {
@@ -229,6 +235,7 @@ function zeigen() {
   else if (detail.art === "uebung" || detail.art === "ergebnis") { detail = null; return zeigen(); }
   else if (detail.art === "verb") html = verbSeite(detail.id, kopf);
   else if (detail.art === "konzept") html = konzeptSeite(detail.id, kopf);
+  else if (detail.art === "thema") html = themaSeite(detail.id, kopf);
   else html = einstellungsSeite(detail.id, kopf);
   i.innerHTML = `<div class="rollen">${html}</div>`;
   i.querySelector(".rollen").scrollTop = 0;
@@ -273,12 +280,39 @@ function konzeptSeite(id, kopf) {
     <div class="d-inhalt">
       <p><b>${esc(k.de)}</b></p>
       ${st && st.gesamt ? `<p class="grau klein">Mit deinen Verben: ${st.gesamt} Formen, davon ${st.sicher} sicher (${Math.round(st.anteil * 100)} %), ${st.geuebt} schon geübt.</p>` : ""}
-      ${st && st.gesamt && st.status !== "kann" ? `<div class="hinweisbox"><p><b>Kannst du ${esc(k.name)} schon?</b> Mach die Einstufung: ${EINSTUFUNG_FRAGEN} Formen
-        deiner Verben ganz tippen. Ab ${Math.round(EINSTUFUNG_FRAGEN * EINSTUFUNG_GRENZE)} richtigen rücken alle Formen dieser Zeit vor und kommen
-        in den nächsten Tagen nur noch zur Bestätigung.</p><div class="knoepfe"><button class="knopf haupt" data-einstufung="${k.id}">Einstufung starten</button></div></div>` : ""}
-      <p class="grau">Erklärung, Verwendung und Signalwörter folgen. Bis dahin die Bildung an den drei Vorbildern:</p>
-      <div class="karten">${vorbilder.map((i) => `<div class="karte"><h3>${i}</h3><div class="unter">${esc(V.verb(i).de)}</div>${formTabelle(i, id, new Set())}</div>`).join("")}</div>
+      ${ansicht.bereich === "training" ? einstufungsBox(k, st) : ""}
+      ${grammatikText(ZEITEN[id], `<div class="karten">${vorbilder.map((i) => `<div class="karte"><h3>${i}</h3><div class="unter">${esc(V.verb(i).de)}</div>${formTabelle(i, id, new Set())}</div>`).join("")}</div>`)}
+      ${ansicht.bereich !== "training" ? einstufungsBox(k, st) : ""}
     </div>`;
+}
+
+function einstufungsBox(k, st) {
+  if (!st || !st.gesamt || st.status === "kann") return "";
+  return `<div class="hinweisbox"><p><b>Kannst du ${esc(k.name)} schon?</b> Mach die Einstufung: ${EINSTUFUNG_FRAGEN} Formen
+    deiner Verben ganz tippen. Ab ${Math.round(EINSTUFUNG_FRAGEN * EINSTUFUNG_GRENZE)} richtigen rücken alle Formen dieser Zeit vor und kommen
+    in den nächsten Tagen nur noch zur Bestätigung.</p><div class="knoepfe"><button class="knopf haupt" data-einstufung="${k.id}">Einstufung starten</button></div></div>`;
+}
+
+/** Grammatiktext einer Zeit (grammatik.js, eigene Inhalte mit einfacher Auszeichnung). `tabellen` = Vorbilder unter „Bildung“. */
+function grammatikText(g, tabellen) {
+  if (!g) return tabellen;
+  const liste = (l) => `<ul class="g-liste">${l.map((x) => `<li>${x}</li>`).join("")}</ul>`;
+  return `<div class="g-abschnitt"><h3>Wann?</h3>${liste(g.verwendung)}</div>
+    <div class="g-abschnitt"><h3>Bildung</h3><p>${g.bildung}</p>${tabellen}</div>
+    ${g.achtung?.length ? `<div class="g-abschnitt"><h3>Achtung</h3>${liste(g.achtung)}</div>` : ""}
+    ${g.signal ? `<div class="g-abschnitt"><h3>Signalwörter</h3><p class="g-signal">${g.signal}</p></div>` : ""}
+    ${beispielTabelle(g.beispiele)}`;
+}
+
+const beispielTabelle = (b) => b?.length ? `<div class="g-abschnitt"><h3>Beispiele</h3><div class="g-beispiele">${b.map(([es, de]) =>
+  `<div class="u-beispiel"><div class="u-es">${es}</div><div class="u-de">${de}</div></div>`).join("")}</div></div>` : "";
+
+function themaSeite(id, kopf) {
+  const t = THEMEN.find((x) => x.id === id);
+  if (!t) return kopf("Nicht gefunden");
+  return `${kopf(esc(t.name))}<div class="d-inhalt"><p><b>${esc(t.de)}</b></p>
+    ${t.abschnitte.map(([titel, text]) => `<div class="g-abschnitt"><h3>${titel}</h3><p>${text}</p></div>`).join("")}
+    ${beispielTabelle(t.beispiele)}</div>`;
 }
 
 function einstellungsSeite(id, kopf) {

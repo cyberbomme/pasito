@@ -6,11 +6,12 @@
  * Einstufung (`einstufung: true`): immer ganz tippen, nichts wird je Antwort gespeichert, keine Wiederholung – app.js wertet
  * am Ende mit lernen.einstufen aus.
  */
-import { icon } from "./icons.js?v=4";
-import * as V from "./verben.js?v=4";
-import { KONZEPT, PERSONEN } from "./konzepte.js?v=4";
-import { abfrageArt, auswahl, teilen, pruefen, beantworten } from "./lernen.js?v=4";
-import { regelEndung } from "./konjugation.js?v=4";
+import { icon } from "./icons.js?v=5";
+import * as V from "./verben.js?v=5";
+import { KONZEPT, PERSONEN } from "./konzepte.js?v=5";
+import { abfrageArt, auswahl, teilen, pruefen, beantworten } from "./lernen.js?v=5";
+import { regelEndung } from "./konjugation.js?v=5";
+import { beispiel } from "./beispiele.js?v=5";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const AKZENTE = ["á", "é", "í", "ó", "ú", "ñ", "ü"];
@@ -99,6 +100,7 @@ export class Uebung {
   }
 
   zeichnen() {
+    document.activeElement?.blur?.(); // kein Fokus vom vorigen Knopf übernehmen
     const a = this.aktuell, k = KONZEPT[a.k], v = V.verb(a.i);
     const fertig = this.n, gesamt = this.n + this.warteschlange.length + 1;
     const feld = a.art === "auswahl"
@@ -185,15 +187,26 @@ export class Uebung {
     this.wurzel.querySelector(".u-pruefen")?.setAttribute("hidden", "");
     const unreg = V.unregelmaessig(a.i).has(a.k === "ger" ? "ger" : `${a.k}|${a.p}`);
     const r = this.wurzel.querySelector(".u-rueck");
+    // Beispielsatz als Referenz (falls es Bausteine für das Verb gibt) – dann ohne automatisches Weiter, damit man ihn lesen kann
+    const bsp = beispiel(a.i, a.k, a.p, a.richtig, esc);
+    const satz = bsp ? `<div class="u-beispiel"><div class="u-es">${bsp.es}</div><div class="u-de">${esc(bsp.de)}</div></div>` : "";
+    const weiter = `<button class="knopf haupt" data-u="weiter">Weiter</button>`;
+    // Mit Beispielsatz: Auswahlknöpfe ausblenden (die Lücke zeigt die Form), damit Satz und „Weiter“ auch am iPhone sichtbar bleiben
+    if (bsp) this.wurzel.querySelector(".u-wahl")?.classList.add("weg");
+    const deine = bsp && a.art === "auswahl" && !erg.richtig ? ` (deine Wahl: ${esc(eingabe)})` : "";
     if (erg.richtig) {
-      r.innerHTML = `<div class="u-gut">${icon("check")} ${erg.akzent ? `Richtig – mit Akzent: <b>${esc(a.richtig)}</b>` : "¡Bien!"}</div>`;
-      if (!erg.akzent) this.weiterZeit = setTimeout(() => this.naechste(), WEITER_NACH);
-      else r.innerHTML += `<button class="knopf haupt" data-u="weiter">Weiter</button>`;
+      r.innerHTML = `<div class="u-gut">${icon("check")} ${erg.akzent ? `Richtig – mit Akzent: <b>${esc(a.richtig)}</b>` : "¡Bien!"}</div>${satz}`;
+      if (!erg.akzent && !bsp) this.weiterZeit = setTimeout(() => this.naechste(), WEITER_NACH);
+      else r.innerHTML += weiter;
     } else {
-      r.innerHTML = `<div class="u-schlecht">${erg.akzent ? "Fast – achte auf den Akzent." : "Leider falsch."} Richtig ist <b>${esc(a.richtig)}</b>${unreg ? ' <span class="marke unreg">unregelmäßig</span>' : ""}</div>
-        <button class="knopf haupt" data-u="weiter">Weiter</button>`;
-      setTimeout(() => this.wurzel.querySelector('[data-u="weiter"]')?.focus({ preventScroll: true }), 30);
+      r.innerHTML = `<div class="u-schlecht">${erg.akzent ? "Fast – achte auf den Akzent." : "Leider falsch."} Richtig ist <b>${esc(a.richtig)}</b>${deine}${unreg ? ' <span class="marke unreg">unregelmäßig</span>' : ""}</div>
+        ${satz}${weiter}`;
     }
+    setTimeout(() => {
+      const w = this.wurzel.querySelector('[data-u="weiter"]');
+      w?.focus({ preventScroll: true });
+      w?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }, 30);
   }
 
   ergebnis() {
