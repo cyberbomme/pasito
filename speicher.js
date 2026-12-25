@@ -9,8 +9,6 @@
 const NAME = "pasito", FASSUNG = 1;
 let db = null;
 
-const warten = (a) => new Promise((ok, f) => { a.onsuccess = () => ok(a.result); a.onerror = () => f(a.error); });
-
 function oeffnen() {
   db ||= new Promise((ok, f) => {
     const a = indexedDB.open(NAME, FASSUNG);
@@ -35,24 +33,41 @@ function oeffnen() {
   return db;
 }
 
-async function speicher(name, modus = "readonly") {
-  return (await oeffnen()).transaction(name, modus).objectStore(name);
+/*
+ * iOS kappt die Verbindung im Hintergrund gelegentlich: Dann wirft transaction() einen Fehler oder öffnen/Speichern antwortet nie.
+ * Darum: einmal neu verbinden und nach ZEIT ms mit Fehler abbrechen statt die App hängen zu lassen.
+ */
+const ZEIT = 8000;
+const mitZeit = (p, was) => new Promise((ok, f) => {
+  const t = setTimeout(() => { db = null; f(new Error(`Die Datenbank antwortet nicht (${was}). Bitte die App neu öffnen.`)); }, ZEIT);
+  p.then((x) => { clearTimeout(t); ok(x); }, (e) => { clearTimeout(t); f(e); });
+});
+
+/** fn(store) in einer Transaktion; Ergebnis = result der letzten Anfrage, erst nach Abschluss der Transaktion. */
+async function mit(name, modus, fn, zweiterVersuch = false) {
+  let t;
+  try { t = (await mitZeit(oeffnen(), "öffnen")).transaction(name, modus); } catch (e) {
+    if (zweiterVersuch) throw e;
+    db = null;
+    return mit(name, modus, fn, true);
+  }
+  const anfrage = fn(t.objectStore(name));
+  return mitZeit(new Promise((ok, f) => {
+    t.oncomplete = () => ok(anfrage?.result);
+    t.onerror = () => f(t.error);
+    t.onabort = () => f(t.error ?? new Error("Speichern abgebrochen"));
+  }), modus === "readonly" ? "lesen" : "speichern");
 }
 
-export const alle = async (name) => warten((await speicher(name)).getAll());
-export const lesen = async (name, schluessel) => warten((await speicher(name)).get(schluessel));
-export const schreiben = async (name, wert) => warten((await speicher(name, "readwrite")).put(wert));
-export const loeschen = async (name, schluessel) => warten((await speicher(name, "readwrite")).delete(schluessel));
-export const metaLesen = async (k) => warten((await speicher("meta")).get(k));
-export const metaSchreiben = async (k, v) => warten((await speicher("meta", "readwrite")).put(v, k));
+export const alle = (name) => mit(name, "readonly", (s) => s.getAll());
+export const lesen = (name, schluessel) => mit(name, "readonly", (s) => s.get(schluessel));
+export const schreiben = (name, wert) => mit(name, "readwrite", (s) => s.put(wert));
+export const loeschen = (name, schluessel) => mit(name, "readwrite", (s) => s.delete(schluessel));
+export const metaLesen = (k) => mit("meta", "readonly", (s) => s.get(k));
+export const metaSchreiben = (k, v) => mit("meta", "readwrite", (s) => s.put(v, k));
 
-/** Mehrere Werte in einer Transaktion (z. B. „Grundwortschatz hinzufügen“). */
-export async function mehrereSchreiben(name, werte) {
-  const t = (await oeffnen()).transaction(name, "readwrite");
-  const s = t.objectStore(name);
-  for (const w of werte) s.put(w);
-  return new Promise((ok, f) => { t.oncomplete = () => ok(); t.onerror = () => f(t.error); t.onabort = () => f(t.error); });
-}
+/** Mehrere Werte in einer Transaktion (z. B. „Grundwortschatz hinzufügen“, Einstufung). */
+export const mehrereSchreiben = (name, werte) => mit(name, "readwrite", (s) => { for (const w of werte) s.put(w); });
 
 /** Bittet den Browser, die Daten nicht bei Platzmangel zu löschen (Safari löscht sonst nach 7 Tagen ohne Besuch). */
 export async function dauerhaft() {

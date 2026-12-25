@@ -3,14 +3,15 @@
  * Neue Version: VERSION erhöhen und die ?v=-Angaben in APP, index.html und den import-Zeilen angleichen (tools/pruefen.py).
  * Es werden nur eigene Caches („pasito-…“) angefasst.
  */
-const VERSION = "pasito-app-5";
-const APP = ["./", "app.js?v=5", "app.css?v=5", "thema.js?v=5", "speicher.js?v=5", "verben.js?v=5", "konjugation.js?v=5", "konzepte.js?v=5",
-  "lernen.js?v=5", "trainer.js?v=5", "beispiele.js?v=5", "grammatik.js?v=5", "icons.js?v=5", "verben.json?v=1", "manifest.webmanifest", "icon.svg", "icon-180.png?v=1", "icon-192.png?v=1", "icon-512.png?v=1"];
+const VERSION = "pasito-app-6";
+const APP = ["./", "app.js?v=6", "app.css?v=6", "thema.js?v=6", "speicher.js?v=6", "verben.js?v=6", "konjugation.js?v=6", "konzepte.js?v=6",
+  "lernen.js?v=6", "trainer.js?v=6", "beispiele.js?v=6", "grammatik.js?v=6", "icons.js?v=6", "verben.json?v=1", "manifest.webmanifest", "icon.svg", "icon-180.png?v=1", "icon-192.png?v=1", "icon-512.png?v=1"];
 const WURZEL = new URL("./", location.href);
 
 self.addEventListener("install", (e) => {
   // cache: "reload" – GitHub Pages setzt max-age=600, sonst käme z. B. eine alte index.html in den neuen Cache
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(APP.map((u) => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting()));
+  // Kein skipWaiting hier: eine neue Version wartet, bis man im Hinweis „Neu laden“ tippt (sonst lädt die App mitten in einer Übung neu)
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(APP.map((u) => new Request(u, { cache: "reload" })))));
 });
 
 self.addEventListener("activate", (e) => {

@@ -6,12 +6,12 @@
  * Einstufung (`einstufung: true`): immer ganz tippen, nichts wird je Antwort gespeichert, keine Wiederholung – app.js wertet
  * am Ende mit lernen.einstufen aus.
  */
-import { icon } from "./icons.js?v=5";
-import * as V from "./verben.js?v=5";
-import { KONZEPT, PERSONEN } from "./konzepte.js?v=5";
-import { abfrageArt, auswahl, teilen, pruefen, beantworten } from "./lernen.js?v=5";
-import { regelEndung } from "./konjugation.js?v=5";
-import { beispiel } from "./beispiele.js?v=5";
+import { icon } from "./icons.js?v=6";
+import * as V from "./verben.js?v=6";
+import { KONZEPT, PERSONEN } from "./konzepte.js?v=6";
+import { abfrageArt, auswahl, teilen, pruefen, beantworten } from "./lernen.js?v=6";
+import { regelEndung } from "./konjugation.js?v=6";
+import { beispiel } from "./beispiele.js?v=6";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const AKZENTE = ["á", "é", "í", "ó", "ú", "ñ", "ü"];
@@ -187,8 +187,8 @@ export class Uebung {
     this.wurzel.querySelector(".u-pruefen")?.setAttribute("hidden", "");
     const unreg = V.unregelmaessig(a.i).has(a.k === "ger" ? "ger" : `${a.k}|${a.p}`);
     const r = this.wurzel.querySelector(".u-rueck");
-    // Beispielsatz als Referenz (falls es Bausteine für das Verb gibt) – dann ohne automatisches Weiter, damit man ihn lesen kann
-    const bsp = beispiel(a.i, a.k, a.p, a.richtig, esc);
+    // Beispielsatz als Referenz nur bei Fehlern (falls es Bausteine für das Verb gibt); richtig → schnell weiter
+    const bsp = erg.richtig ? null : beispiel(a.i, a.k, a.p, a.richtig, esc);
     const satz = bsp ? `<div class="u-beispiel"><div class="u-es">${bsp.es}</div><div class="u-de">${esc(bsp.de)}</div></div>` : "";
     const weiter = `<button class="knopf haupt" data-u="weiter">Weiter</button>`;
     // Mit Beispielsatz: Auswahlknöpfe ausblenden (die Lücke zeigt die Form), damit Satz und „Weiter“ auch am iPhone sichtbar bleiben
@@ -196,7 +196,7 @@ export class Uebung {
     const deine = bsp && a.art === "auswahl" && !erg.richtig ? ` (deine Wahl: ${esc(eingabe)})` : "";
     if (erg.richtig) {
       r.innerHTML = `<div class="u-gut">${icon("check")} ${erg.akzent ? `Richtig – mit Akzent: <b>${esc(a.richtig)}</b>` : "¡Bien!"}</div>${satz}`;
-      if (!erg.akzent && !bsp) this.weiterZeit = setTimeout(() => this.naechste(), WEITER_NACH);
+      if (!erg.akzent) this.weiterZeit = setTimeout(() => this.naechste(), WEITER_NACH);
       else r.innerHTML += weiter;
     } else {
       r.innerHTML = `<div class="u-schlecht">${erg.akzent ? "Fast – achte auf den Akzent." : "Leider falsch."} Richtig ist <b>${esc(a.richtig)}</b>${deine}${unreg ? ' <span class="marke unreg">unregelmäßig</span>' : ""}</div>
@@ -205,7 +205,7 @@ export class Uebung {
     setTimeout(() => {
       const w = this.wurzel.querySelector('[data-u="weiter"]');
       w?.focus({ preventScroll: true });
-      w?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      w?.scrollIntoView({ block: "nearest" });
     }, 30);
   }
 

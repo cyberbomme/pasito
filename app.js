@@ -3,15 +3,28 @@
  * Links (Mac) bzw. zuerst (iPhone) die Liste, rechts bzw. darübergeschoben der Inhalt. Zustand der Ansicht in localStorage
  * („pasito-ansicht“), Daten in IndexedDB (speicher.js).
  */
-import { icon } from "./icons.js?v=5";
-import * as db from "./speicher.js?v=5";
-import * as V from "./verben.js?v=5";
-import { KONZEPTE, KONZEPT, PERSONEN } from "./konzepte.js?v=5";
-import { abfragen, konzeptStand, aktiveKonzepte, uebung, mischen, einstufungsFragen, einstufen, EINSTUFUNG_FRAGEN, EINSTUFUNG_GRENZE } from "./lernen.js?v=5";
-import { Uebung } from "./trainer.js?v=5";
-import { ZEITEN, THEMEN } from "./grammatik.js?v=5";
+import { icon } from "./icons.js?v=6";
+import * as db from "./speicher.js?v=6";
+import * as V from "./verben.js?v=6";
+import { KONZEPTE, KONZEPT, PERSONEN } from "./konzepte.js?v=6";
+import { abfragen, konzeptStand, aktiveKonzepte, uebung, mischen, einstufungsFragen, einstufen, EINSTUFUNG_FRAGEN, EINSTUFUNG_GRENZE } from "./lernen.js?v=6";
+import { Uebung } from "./trainer.js?v=6";
+import { ZEITEN, THEMEN } from "./grammatik.js?v=6";
 
-const VERSION = "0.5.0";
+const VERSION = "0.5.1";
+
+// ---------------------------------------------------------------- Fehler festhalten (Einstellungen → Daten & Backup → Diagnose)
+const FEHLER = "pasito-fehler";
+function fehlerMerken(text) {
+  try {
+    const l = JSON.parse(localStorage.getItem(FEHLER) || "[]");
+    l.unshift({ zeit: new Date().toLocaleString("de-DE"), text: String(text).slice(0, 400), version: VERSION });
+    localStorage.setItem(FEHLER, JSON.stringify(l.slice(0, 20)));
+  } catch (e) { /* privater Modus */ }
+}
+const fehlerListe = () => { try { return JSON.parse(localStorage.getItem(FEHLER) || "[]"); } catch (e) { return []; } };
+addEventListener("error", (e) => { fehlerMerken(`${e.message} (${(e.filename || "").split("/").pop()}:${e.lineno})`); });
+addEventListener("unhandledrejection", (e) => { fehlerMerken(`Unbehandelt: ${e.reason?.message ?? e.reason}`); });
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const STAND_TEXT = { neu: "neu", lerne: "lerne ich", kann: "kann ich", wackelt: "wackelt" };
@@ -330,7 +343,13 @@ function einstellungsSeite(id, kopf) {
     return `${kopf("Daten & Backup")}<div class="d-inhalt">
       <p>Deine Verben und dein Lernstand liegen nur in diesem Browser auf diesem Gerät. Es gibt kein Konto und keinen Server.</p>
       <p class="grau">${auswahl.size} Verben ausgewählt, ${Object.keys(lernstand).length} Formen geübt.</p>
-      <p class="grau">Backup (Datei sichern und auf einem anderen Gerät einspielen) folgt.</p></div>`;
+      <p class="grau">Backup (Datei sichern und auf einem anderen Gerät einspielen) folgt.</p>
+      <details class="weitere"${fehlerListe().length ? " open" : ""}><summary>Diagnose</summary>
+        <p class="grau klein">Pasito ${VERSION} · Offline-Dienst ${navigator.serviceWorker?.controller ? "aktiv" : "nicht aktiv"} ·
+          ${matchMedia("(display-mode: standalone)").matches || navigator.standalone ? "als App installiert" : "im Browser"}</p>
+        ${fehlerListe().length ? `<table class="formen">${fehlerListe().map((f) => `<tr><td>${esc(f.zeit)}<br>${esc(f.version)}</td><td class="klein">${esc(f.text)}</td></tr>`).join("")}</table>
+          <div class="knoepfe" style="margin-top:10px"><button class="knopf" data-aktion="fehlerLeeren">Liste leeren</button></div>` : '<p class="grau klein">Keine Fehler aufgezeichnet.</p>'}
+      </details></div>`;
   }
   return `${kopf("Über Pasito")}<div class="d-inhalt">
     <p><b>Pasito ${VERSION}</b> – Testversion. Spanische Verben nachschlagen und üben (Spanien, mit vosotros).</p>
@@ -347,6 +366,7 @@ function inhaltKlick(e) {
   const t = e.target;
   if (t.closest('[data-aktion="zurueck"]')) return schliessen();
   if (t.closest('[data-aktion="nochmal"]')) return uebungStarten(false);
+  if (t.closest('[data-aktion="fehlerLeeren"]')) { try { localStorage.removeItem(FEHLER); } catch (f) { /* egal */ } return zeigen(); }
   const einst = t.closest("[data-einstufung]");
   if (einst) return einstufungStarten(einst.dataset.einstufung);
   const u = t.closest("[data-umschalten]");
@@ -396,7 +416,7 @@ function uebungStarten(trotzdem) {
     vorher: { st, aktiv },
     uebung: new Uebung({
       aufgaben, lernstand, akzente: ansicht.akzente,
-      speichern: (s, e) => { lernstand[s] = e; db.schreiben("lernstand", { ...e, id: s }).catch((f) => melden(`Nicht gespeichert: ${f.message}`)); },
+      speichern: (s, e) => { lernstand[s] = e; db.schreiben("lernstand", { ...e, id: s }).catch((f) => { fehlerMerken(f.message); melden(`Nicht gespeichert: ${f.message}`); }); },
       ende: (erg) => uebungEnde(erg),
       schliessen: (erg) => uebungEnde(erg),
     }),
@@ -421,14 +441,16 @@ function einstufungStarten(k) {
 }
 
 async function uebungEnde(erg) {
-  if (!training) return;
+  if (!training || training.endet) return; // nur einmal auswerten (doppeltes „Weiter“, Speichern dauert)
+  training.endet = true;
   let einstufung = null;
   if (training.einstufung && erg.beantwortet) {
     // Abgebrochene Einstufung zählt nur, wenn alle Fragen beantwortet sind
     if (erg.erste.size >= Math.min(EINSTUFUNG_FRAGEN, training.einstufung.liste.length)) {
       const e = einstufen(training.einstufung.liste, erg.erste, lernstand);
       const werte = Object.entries(e.neu).map(([id, x]) => ({ ...x, id }));
-      try { await db.mehrereSchreiben("lernstand", werte); Object.assign(lernstand, e.neu); } catch (f) { melden(`Nicht gespeichert: ${f.message}`); }
+      Object.assign(lernstand, e.neu); // erst im Speicher der Seite, damit die Auswertung nicht auf die Datenbank wartet
+      db.mehrereSchreiben("lernstand", werte).catch((f) => { fehlerMerken(f.message); melden(`Nicht gespeichert: ${f.message}`); });
       einstufung = { name: KONZEPT[training.einstufung.k].name, ...e, vorgerueckt: Object.keys(e.neu).length - e.gesamt };
     } else erg = { ...erg, beantwortet: 0 };
   }
@@ -480,22 +502,27 @@ function melden(text) {
   meldungZeit = setTimeout(() => (m.hidden = true), 2600);
 }
 
+/*
+ * Updates: Eine neue Version wartet (sw.js ohne skipWaiting), bis man im Hinweis „Neu laden“ tippt – nie ein Neuladen mitten in
+ * einer Übung. Neu geladen wird nur nach diesem Tipp (früher lud die App bei jedem Update sofort neu – wirkte auf dem iPhone wie ein Absturz).
+ */
 async function updatesEinrichten() {
-  const sw = navigator.serviceWorker, hatteSteuerung = !!sw.controller;
-  sw.addEventListener("controllerchange", () => { if (hatteSteuerung) location.reload(); });
+  const sw = navigator.serviceWorker;
+  let gewollt = false;
+  sw.addEventListener("controllerchange", () => { if (gewollt) location.reload(); });
   try {
     const reg = await sw.register("sw.js");
     const pruefen = () => {
       const neu = reg.waiting;
-      if (!neu || !hatteSteuerung) return;
+      if (!neu || !sw.controller) return;
       const u = $("#update");
       u.innerHTML = `<span>Neue Version von Pasito</span><button class="knopf haupt">Neu laden</button>`;
       u.hidden = false;
-      u.querySelector("button").onclick = () => neu.postMessage("aktivieren");
+      u.querySelector("button").onclick = () => { gewollt = true; neu.postMessage("aktivieren"); };
     };
     pruefen();
     reg.addEventListener("updatefound", () => reg.installing?.addEventListener("statechange", pruefen));
-    document.addEventListener("visibilitychange", () => { if (!document.hidden) reg.update().catch(() => {}); });
+    document.addEventListener("visibilitychange", () => { if (!document.hidden && !training) reg.update().catch(() => {}); });
   } catch (e) { /* ohne Offline-Dienst geht es auch */ }
   db.dauerhaft();
 }

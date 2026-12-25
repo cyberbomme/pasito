@@ -25,6 +25,11 @@ tools/pruefen.py       # Versionen, Vollständigkeit, Lizenzen, keine privaten A
 tools/verben.py        # verben.json neu erzeugen (macOS: braucht JavaScriptCore), Bericht über Muster und Korrekturen
 ```
 
+**Updates:** Eine neue Version wartet, bis man im Hinweis „Neu laden“ tippt (`sw.js` ohne `skipWaiting` beim Installieren); die
+App lädt nie von selbst neu. **Datenbank auf iOS:** `speicher.js` verbindet nach einer gekappten Verbindung einmal neu und bricht nach
+8 s mit Fehler ab, statt zu hängen. **Fehlerprotokoll:** die letzten 20 Fehler in localStorage `pasito-fehler`, sichtbar unter
+Einstellungen → Daten & Backup → Diagnose.
+
 **Neue Version:** `VERSION` in `app.js` und `sw.js` erhöhen, die `?v=` der geänderten Dateien überall angleichen (auch in den `import`-Zeilen), `tools/pruefen.py`.
 
 **Veröffentlichen:** Push auf `main` → `.github/workflows/seite.yml` prüft mit `tools/pruefen.py` und stellt nur bei Erfolg die App-Dateien
@@ -71,11 +76,12 @@ Auswahl = langer leerer Strich mit vier Antworten darunter, Endung = Stamm + kur
 Tastatur: 1–4, Enter, Esc. Nichts fällig → „Trotzdem üben“ (Geübtes, am frühesten fällig zuerst, keine neuen).
 Auswertung: Quote beim ersten Versuch, Änderungen am Stand, neu dazugekommene Zeiten, Fehler zum Merken.
 
-**Beispielsätze** (`beispiele.js`): nach jeder Antwort ein Satz mit der gefragten Form und deutscher Übersetzung, gebaut auf dem Gerät
+**Beispielsätze** (`beispiele.js`): nach einer falschen Antwort ein Satz mit der gefragten Form und deutscher Übersetzung, gebaut auf dem Gerät
 aus Bausteinen je Verb (spanische Ergänzung; deutsches Verb mit Präsens, Präteritum, Partizip, Hilfsverb, Imperativ, Vorsilbe, reflexiv)
 und einem Satzmuster je Zeit (Indefinido „Ayer …“ → „Gestern …“, Subjuntivo „Es importante que …“ → „Es ist wichtig, dass …“).
 Die Übersetzung ist wörtlich (auch verneint). Bausteine gibt es für den Grundwortschatz außer haber und gustar; Modalverben ohne Imperativ.
-Mit Satz geht es per „Weiter“ weiter, die Auswahlknöpfe werden ausgeblendet (Platz am iPhone). Neue Verben: Eintrag in `BAUSTEINE`.
+Richtige Antworten gehen ohne Satz automatisch weiter (schneller); bei Fehlern mit Satz per „Weiter“, die Auswahlknöpfe werden dann
+ausgeblendet (Platz am iPhone). Neue Verben: Eintrag in `BAUSTEINE`.
 
 **Kein Zoomen auf iOS:** Eingabefelder ≥ 16px (sonst zoomt Safari beim Antippen), `touch-action: manipulation` (Doppeltippen),
 `maximum-scale=1` und `gesturestart` abfangen (Zwei-Finger-Geste).
